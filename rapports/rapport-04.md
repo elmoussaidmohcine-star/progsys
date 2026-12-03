@@ -58,7 +58,7 @@ Le nombre de cases K règle l'équilibre : l'étape 2 coûte environ K, l'étape
 
 Les deux premières lignes sont des simplifications de programmation. Elles ne changent pas l'ordre de grandeur du coût, et je ne les présente pas comme des résultats nouveaux.
 
-Le programme fait 500 lignes de C, sans bibliothèque externe.
+Le programme fait 650 lignes de C, sans bibliothèque externe.
 
 ---
 
