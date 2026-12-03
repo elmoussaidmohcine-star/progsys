@@ -2,6 +2,7 @@
  * racine.c - comptage exact de pi(N) en temps ~ sqrt(N), a des logarithmes pres.
  *
  *   ./racine [-v] [-e E] pi N     nombre de premiers <= N  (N entier ou 10^12)
+ *   ./racine pk K                 K-ieme nombre premier
  *   ./racine test                 verifications
  *
  * Methode de Hirsch, Kessler et Mendlovic (arXiv 2212.09857), en version
@@ -552,6 +553,95 @@ static u64 pi_racine(u64 N, int e)
 }
 
 /* ------------------------------------------------------------------ */
+/* k-ieme premier                                                       */
+/* ------------------------------------------------------------------ */
+/* Logarithme integral li(x) = gamma + ln ln x + somme (ln x)^n / (n n!). */
+static long double li(long double x)
+{
+    long double l = logl(x), terme = 1, s = 0;
+    for (int n = 1; n < 400; n++) {
+        terme *= l / n;
+        s += terme / n;
+        if (terme / n < 1e-22L * s)
+            break;
+    }
+    return 0.57721566490153286061L + logl(l) + s;
+}
+
+/* Premiers de la tranche [a, b] (b - a petit), par crible segmente. */
+static unsigned char *tranche(u64 a, u64 b)
+{
+    u64 n = b - a + 1, r = isqrt64(b);
+    unsigned char *base = xmalloc(r + 1), *seg = xmalloc(n);
+    memset(base, 1, r + 1);
+    memset(seg, 1, n);
+    for (u64 p = 2; p <= r; p++) {
+        if (!base[p])
+            continue;
+        for (u64 j = p * p; j <= r; j += p)
+            base[j] = 0;
+        u64 m = (a + p - 1) / p * p;
+        if (m < p * p)
+            m = p * p;
+        for (; m <= b; m += p)
+            seg[m - a] = 0;
+    }
+    if (a == 0)
+        seg[0] = 0;
+    if (a <= 1 && b >= 1)
+        seg[1 - a] = 0;
+    free(base);
+    return seg;
+}
+
+/* p_k : UNE evaluation de pi en x0 = li^-1(k), puis un crible local. */
+static u64 kieme_premier(u64 k)
+{
+    if (k < 1)
+        return 0;
+    if (k <= 1000) { /* p_1000 = 7919 : crible direct */
+        unsigned char *s = tranche(0, 8000);
+        u64 j = 0;
+        for (u64 n = k; n; j++)
+            n -= s[j];
+        free(s);
+        return j - 1;
+    }
+    long double x = (long double)k * logl((long double)k);
+    for (int n = 0; n < 60; n++)
+        x -= (li(x) - (long double)k) * logl(x);
+    u64 x0 = x < 10 ? 10 : (u64)x;
+    u64 c = pi_racine(x0, 0);
+    u64 L = 1u << 20;
+
+    if (c < k) { /* monter : (k-c)-ieme premier > x0 */
+        u64 reste = k - c;
+        for (u64 a = x0 + 1;; a += L) {
+            unsigned char *s = tranche(a, a + L - 1);
+            for (u64 j = 0; j < L; j++)
+                if (s[j] && --reste == 0) {
+                    free(s);
+                    return a + j;
+                }
+            free(s);
+        }
+    }
+    /* descendre : (c-k+1)-ieme premier <= x0 en partant du haut */
+    u64 reste = c - k + 1;
+    for (u64 b = x0;;) {
+        u64 a = b >= L ? b - L + 1 : 0;
+        unsigned char *s = tranche(a, b);
+        for (u64 j = b - a + 1; j-- > 0;)
+            if (s[j] && --reste == 0) {
+                free(s);
+                return a + j;
+            }
+        free(s);
+        b = a - 1;
+    }
+}
+
+/* ------------------------------------------------------------------ */
 static u64 lire(const char *s)
 {
     char *fin;
@@ -616,6 +706,41 @@ static int tests(void)
                v == pi10[k] ? "OK" : "ERREUR");
         ok &= v == pi10[k];
     }
+    /* 3. p_k */
+    static const u64 pk10[] = {2, 29, 541, 7919, 104729, 1299709, 15485863,
+                               179424673, 2038074743, 22801763489ull,
+                               252097800623ull, 2760727302517ull};
+    printf("\n  n   p_(10^n)          temps(s)\n");
+    u64 k = 1;
+    for (int i = 0; i <= 11; i++) {
+        double t = chrono();
+        u64 v = kieme_premier(k);
+        t = chrono() - t;
+        printf(" %2d   %-15llu  %7.2f  %s\n", i, (unsigned long long)v, t,
+               v == pk10[i] ? "OK" : "ERREUR");
+        ok &= v == pk10[i];
+        k *= 10;
+    }
+    int okk = 1;
+    u64 q = 0, nk = 0;
+    for (u64 y = 2; nk < 60000; y++) { /* p_k pour k = 1..60000 par crible naif */
+        int pr = 1;
+        for (u64 d = 2; d * d <= y; d++)
+            if (y % d == 0) {
+                pr = 0;
+                break;
+            }
+        if (!pr)
+            continue;
+        nk++;
+        q = y;
+        if ((nk < 1200 || nk % 211 == 0) && kieme_premier(nk) != q) {
+            printf("ERREUR p_%llu\n", (unsigned long long)nk);
+            okk = 0;
+        }
+    }
+    printf("p_k contre crible pour k <= 60000 : %s\n", okk ? "OK" : "ERREUR");
+    ok &= okk;
     printf("\n%s\n", ok ? "TOUT EST CORRECT" : "DES ERREURS");
     return !ok;
 }
@@ -635,15 +760,15 @@ int main(int argc, char **argv)
     }
     if (argc == 2 && !strcmp(argv[1], "test"))
         return tests();
-    if (argc == 3 && !strcmp(argv[1], "pi")) {
+    if (argc == 3 && (!strcmp(argv[1], "pi") || !strcmp(argv[1], "pk"))) {
         u64 N = lire(argv[2]);
         double t = chrono();
-        u64 v = pi_racine(N, e);
+        u64 v = argv[1][1] == 'i' ? pi_racine(N, e) : kieme_premier(N);
         t = chrono() - t;
         printf("%llu\n", (unsigned long long)v);
         fprintf(stderr, "temps : %.2f s\n", t);
         return 0;
     }
-    fprintf(stderr, "usage : %s [-v] [-e E] pi N | test\n", argv[0]);
+    fprintf(stderr, "usage : %s [-v] [-e E] pi N | pk K | test\n", argv[0]);
     return 2;
 }
