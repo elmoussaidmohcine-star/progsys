@@ -1,13 +1,19 @@
 CC = gcc
 CFLAGS = -O2 -Wall -Wextra
 
+all: premiers racine
+
 premiers: premiers.c
 	$(CC) $(CFLAGS) -o $@ $< -lm
 
-test: premiers
+racine: racine.c
+	$(CC) $(CFLAGS) -o $@ $< -lm
+
+test: premiers racine
 	./premiers test
+	./racine test
 
 clean:
-	rm -f premiers
+	rm -f premiers racine
 
-.PHONY: test clean
+.PHONY: all test clean
