@@ -1,0 +1,424 @@
+/*
+ * parite.c - parite de pi(x) en temps ~ x^(4/9), donc SOUS la racine de x.
+ *
+ *   ./parite [-v] [-a A] X     affiche pi(X) mod 2   (X entier ou 10^18)
+ *   ./parite test              verifications
+ *
+ * Idee (Polymath4, arXiv 1009.3956, section 2) : 2^omega(n) vaut 1 pour n = 1,
+ * 2 pour une puissance de premier, un multiple de 4 sinon. Donc
+ *
+ *     F(x) = somme_{n <= x} 2^omega(n)  =  1 + 2 * somme_{j >= 1} pi(x^(1/j))   (mod 4)
+ *
+ * et F se calcule sans connaitre les premiers :
+ *
+ *     F(x) = somme_d mu(d) * D(x / d^2),      D(y) = somme_{n <= y} tau(n).
+ *
+ * Decoupage au seuil D0 ~ x^(1/3) (rapport n°5) :
+ *   - d <= D0 : D(x/d^2) par comptage des points entiers sous l'hyperbole,
+ *               en (x/d^2)^(1/3) operations chacun ;
+ *   - d >  D0 : on regroupe par m = n/d^2 <= x/D0^2 :
+ *               somme_m tau(m) * ( M(sqrt(x/m)) - M(D0) ),  M = fonction de Mertens,
+ *               avec une table de M jusqu'a U ~ (x/D0)^(2/3).
+ * Tout le calcul se fait modulo 2^64 ; seul le resultat modulo 4 sert.
+ */
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+typedef uint64_t u64;
+typedef int64_t i64;
+typedef uint32_t u32;
+typedef unsigned __int128 u128;
+
+static int bavard = 0;
+static double reglage = 1.0; /* D0 = reglage * x^(1/3) */
+
+static double chrono(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec + t.tv_nsec * 1e-9;
+}
+
+static void *xmalloc(size_t n)
+{
+    void *p = malloc(n ? n : 1);
+    if (!p) {
+        fprintf(stderr, "memoire insuffisante (%zu octets)\n", n);
+        exit(1);
+    }
+    return p;
+}
+
+/* plus grand r tel que r^j <= x */
+static u64 racine_j(u64 x, int j)
+{
+    u64 r = (u64)powl((long double)x, 1.0L / j);
+    for (;;) { /* descendre tant que r^j > x */
+        u128 p = 1;
+        for (int i = 0; i < j && p <= x; i++)
+            p *= r;
+        if (p <= x)
+            break;
+        r--;
+    }
+    for (;;) { /* monter tant que (r+1)^j <= x */
+        u128 p = 1;
+        for (int i = 0; i < j && p <= x; i++)
+            p *= r + 1;
+        if (p > x)
+            break;
+        r++;
+    }
+    return r;
+}
+
+/*
+ * D(N) = somme_{n <= N} tau(n) = somme_{i <= N} floor(N / i), modulo 2^64.
+ * Parcours de l'enveloppe convexe des points entiers situes au-dessus de
+ * l'hyperbole xy = N, par descente dans l'arbre de Stern-Brocot des pentes :
+ * environ N^(1/3) etapes.
+ */
+static u64 *px, *py; /* pile de pentes, agrandie au besoin */
+static int cap_pile;
+
+static u64 D(u64 N)
+{
+    if (N < 1)
+        return 0;
+    u64 v = racine_j(N, 2), w = racine_j(N, 3);
+    u64 x = N / v, y = N / x + 1, ret = 0;
+    int h = 0;
+    if (!cap_pile) {
+        cap_pile = 1024;
+        px = xmalloc(cap_pile * sizeof(u64));
+        py = xmalloc(cap_pile * sizeof(u64));
+    }
+    px[h] = 1, py[h++] = 0;
+    px[h] = 1, py[h++] = 1;
+#define DEDANS(a, b) ((u128)(a) * (b) > N)
+    for (;;) {
+        u64 lx = px[--h], ly = py[h];
+        while (DEDANS(x + lx, y - ly)) {
+            ret += x * ly + (ly + 1) * (lx - 1) / 2;
+            x += lx, y -= ly;
+        }
+        if (y <= w)
+            break;
+        u64 rx = lx, ry = ly;
+        for (;;) {
+            lx = px[h - 1], ly = py[h - 1];
+            if (DEDANS(x + lx, y - ly))
+                break;
+            rx = lx, ry = ly;
+            h--;
+        }
+        for (;;) {
+            u64 mx = lx + rx, my = ly + ry;
+            if (DEDANS(x + mx, y - my)) {
+                lx = mx, ly = my;
+                if (h == cap_pile) {
+                    cap_pile *= 2;
+                    px = realloc(px, cap_pile * sizeof(u64));
+                    py = realloc(py, cap_pile * sizeof(u64));
+                    if (!px || !py) {
+                        fprintf(stderr, "memoire insuffisante\n");
+                        exit(1);
+                    }
+                }
+                px[h] = lx, py[h++] = ly;
+            } else {
+                if ((u128)(x + mx) * (x + mx) * ly >= (u128)N * lx)
+                    break;
+                rx = mx, ry = my;
+            }
+        }
+    }
+#undef DEDANS
+    for (u64 i = 1; i < y; i++)
+        ret += N / i;
+    return ret * 2 - v * v;
+}
+
+/* pi(n) pour n modeste (ici n <= sqrt(x)) : table du rapport n°2. */
+static u64 pi_table(u64 n)
+{
+    if (n < 2)
+        return 0;
+    u64 r = racine_j(n, 2);
+    u64 *petit = xmalloc((r + 2) * sizeof(u64)), *grand = xmalloc((r + 2) * sizeof(u64));
+    for (u64 i = 1; i <= r; i++) {
+        petit[i] = i - 1;
+        grand[i] = n / i - 1;
+    }
+    petit[0] = 0;
+    for (u64 p = 2; p <= r; p++) {
+        if (petit[p] == petit[p - 1])
+            continue;
+        u64 s = petit[p - 1], p2 = p * p, imax = n / p2 < r ? n / p2 : r;
+        for (u64 i = 1; i <= imax; i++) {
+            u64 d = i * p;
+            grand[i] -= (d <= r ? grand[d] : petit[n / d]) - s;
+        }
+        for (u64 t = r; t >= p2; t--)
+            petit[t] -= petit[t / p] - s;
+    }
+    u64 res = grand[1];
+    free(petit);
+    free(grand);
+    return res;
+}
+
+/* Table de mu et de M jusqu'a U, par crible lineaire. */
+static signed char *mu;
+static int32_t *Mtab;
+static u64 U;
+
+static void crible_mu(u64 borne)
+{
+    U = borne;
+    mu = xmalloc(U + 1);
+    Mtab = xmalloc((U + 1) * sizeof(int32_t));
+    unsigned char *comp = xmalloc(U + 1);
+    memset(comp, 0, U + 1);
+    u32 *pr = xmalloc((size_t)(1.3 * U / (log((double)U + 2) - 1) + 100) * sizeof(u32));
+    u64 np = 0;
+    mu[0] = 0;
+    mu[1] = 1;
+    for (u64 i = 2; i <= U; i++) {
+        if (!comp[i]) {
+            pr[np++] = (u32)i;
+            mu[i] = -1;
+        }
+        for (u64 k = 0; k < np; k++) {
+            u64 t = i * pr[k];
+            if (t > U)
+                break;
+            comp[t] = 1;
+            if (i % pr[k] == 0) {
+                mu[t] = 0;
+                break;
+            }
+            mu[t] = -mu[i];
+        }
+    }
+    free(comp);
+    free(pr);
+    Mtab[0] = 0;
+    for (u64 i = 1; i <= U; i++)
+        Mtab[i] = Mtab[i - 1] + mu[i];
+}
+
+/* M(y) par la relation M(y) = 1 - somme_{k >= 2} M(y / k), table en dessous de U. */
+static i64 *tampon;
+static i64 mertens(u64 y)
+{
+    if (y <= U)
+        return Mtab[y];
+    u64 nk = y / U; /* y/k > U implique k <= nk */
+    for (u64 k = nk; k >= 1; k--) {
+        u64 v = y / k;
+        if (v <= U) {
+            tampon[k] = Mtab[v];
+            continue;
+        }
+        i64 s = 1;
+        for (u64 i = 2, j; i <= v; i = j + 1) {
+            u64 q = v / i;
+            j = v / q;
+            s -= (i64)(j - i + 1) * (q <= U ? Mtab[q] : tampon[k * i]);
+        }
+        tampon[k] = s;
+    }
+    return tampon[1];
+}
+
+/* pi(x) mod 2 */
+static int parite_pi(u64 x)
+{
+    if (x < 2)
+        return 0;
+    double t0 = chrono(), t1;
+    u64 rx = racine_j(x, 2);
+    u64 D0 = (u64)(reglage * cbrt((double)x));
+    if (D0 < 1)
+        D0 = 1;
+    if (D0 > rx)
+        D0 = rx;
+    u64 borne = (u64)pow((double)x / D0, 2.0 / 3.0);
+    if (borne < D0)
+        borne = D0;
+    if (borne > rx)
+        borne = rx;
+    crible_mu(borne);
+    t1 = chrono();
+    if (bavard)
+        fprintf(stderr, "  crible de mu jusqu'a %llu          %7.2f s\n",
+                (unsigned long long)U, t1 - t0);
+    t0 = t1;
+
+    /* petits d : somme mu(d) D(x/d^2) */
+    u64 F = 0;
+    for (u64 d = 1; d <= D0; d++)
+        if (mu[d])
+            F += (u64)(i64)mu[d] * D(x / (d * d));
+    t1 = chrono();
+    if (bavard)
+        fprintf(stderr, "  d <= %-10llu (hyperboles)        %7.2f s\n",
+                (unsigned long long)D0, t1 - t0);
+    t0 = t1;
+
+    /* grands d : somme_m tau(m) (M(sqrt(x/m)) - M(D0)) */
+    u64 mmax = x / ((D0 + 1) * (D0 + 1));
+    if (mmax) {
+        unsigned short *tau = xmalloc((mmax + 1) * sizeof *tau);
+        memset(tau, 0, (mmax + 1) * sizeof *tau);
+        for (u64 a = 1; a <= mmax; a++)
+            for (u64 b = a; b <= mmax; b += a)
+                tau[b]++;
+        tampon = xmalloc((rx / U + 2) * sizeof(i64));
+        i64 M0 = Mtab[D0];
+        for (u64 m = 1; m <= mmax; m++) {
+            u64 y = racine_j(x / m, 2);
+            F += (u64)tau[m] * (u64)(mertens(y) - M0);
+        }
+        free(tau);
+        free(tampon);
+    }
+    t1 = chrono();
+    if (bavard)
+        fprintf(stderr, "  d >  %-10llu (%llu valeurs de M)  %7.2f s\n",
+                (unsigned long long)D0, (unsigned long long)mmax, t1 - t0);
+    free(mu);
+    free(Mtab);
+
+    if ((F & 1) == 0) {
+        fprintf(stderr, "erreur interne : F pair\n");
+        exit(1);
+    }
+    /* F = 1 + 2 (pi(x) + pi(x^(1/2)) + pi(x^(1/3)) + ...) mod 4 */
+    int b = (int)((F - 1) / 2 & 1);
+    for (int j = 2; j < 64; j++) {
+        u64 r = racine_j(x, j);
+        if (r < 2)
+            break;
+        b ^= (int)(pi_table(r) & 1);
+    }
+    return b;
+}
+
+static u64 lire(const char *s)
+{
+    char *fin;
+    u64 a = strtoull(s, &fin, 10);
+    if (*fin == '^') {
+        u64 e = strtoull(fin + 1, &fin, 10), v = 1;
+        while (e--)
+            v *= a;
+        a = v;
+    }
+    if (*fin) {
+        fprintf(stderr, "nombre illisible : %s\n", s);
+        exit(1);
+    }
+    return a;
+}
+
+static int tests(void)
+{
+    int ok = 1;
+    /* 1. D contre la somme directe */
+    for (u64 n = 1; n <= 20000; n += (n < 3000 ? 1 : 37)) {
+        u64 s = 0;
+        for (u64 i = 1; i <= n; i++)
+            s += n / i;
+        if (D(n) != s) {
+            printf("ERREUR D(%llu)\n", (unsigned long long)n);
+            ok = 0;
+        }
+    }
+    printf("D(n) contre la somme directe : %s\n", ok ? "OK" : "ERREUR");
+
+    /* 2. parite contre un crible, pour plusieurs reglages du seuil */
+    int ok2 = 1;
+    u64 M = 300000, vus = 0;
+    unsigned char *c = xmalloc(M + 1);
+    memset(c, 1, M + 1);
+    c[0] = c[1] = 0;
+    for (u64 i = 2; i * i <= M; i++)
+        if (c[i])
+            for (u64 j = i * i; j <= M; j += i)
+                c[j] = 0;
+    u64 cum = 0;
+    static const double regl[] = {0.3, 1.0, 2.5, 8.0};
+    for (u64 x = 0; x <= M; x++) {
+        cum += c[x];
+        if (x > 3000 && x % 53)
+            continue;
+        for (int i = 0; i < 4; i++) {
+            reglage = regl[i];
+            vus++;
+            if (parite_pi(x) != (int)(cum & 1)) {
+                printf("ERREUR parite pi(%llu), reglage %.1f\n", (unsigned long long)x,
+                       reglage);
+                ok2 = 0;
+            }
+        }
+    }
+    free(c);
+    reglage = 1.0;
+    printf("parite contre crible, %llu calculs pour x <= %llu : %s\n",
+           (unsigned long long)vus, (unsigned long long)M, ok2 ? "OK" : "ERREUR");
+    ok &= ok2;
+
+    /* 3. valeurs publiees de pi(10^n) */
+    static const u64 pi10[] = {0, 4, 25, 168, 1229, 9592, 78498, 664579, 5761455,
+                               50847534, 455052511, 4118054813ull, 37607912018ull,
+                               346065536839ull, 3204941750802ull, 29844570422669ull,
+                               279238341033925ull, 2623557157654233ull,
+                               24739954287740860ull};
+    printf("\n  n   pi(10^n) mod 2   attendu   temps(s)\n");
+    u64 x = 1;
+    for (int n = 1; n <= 18; n++) {
+        x *= 10;
+        double t = chrono();
+        int b = parite_pi(x);
+        t = chrono() - t;
+        int att = (int)(pi10[n] & 1);
+        printf(" %2d        %d              %d      %7.2f  %s\n", n, b, att, t,
+               b == att ? "OK" : "ERREUR");
+        ok &= b == att;
+    }
+    printf("\n%s\n", ok ? "TOUT EST CORRECT" : "DES ERREURS");
+    return !ok;
+}
+
+int main(int argc, char **argv)
+{
+    while (argc >= 2 && argv[1][0] == '-') {
+        if (!strcmp(argv[1], "-v")) {
+            bavard = 1;
+            argv++, argc--;
+        } else if (!strcmp(argv[1], "-a") && argc >= 3) {
+            reglage = atof(argv[2]);
+            argv += 2, argc -= 2;
+        } else
+            break;
+    }
+    if (argc == 2 && !strcmp(argv[1], "test"))
+        return tests();
+    if (argc == 2) {
+        u64 x = lire(argv[1]);
+        double t = chrono();
+        int b = parite_pi(x);
+        t = chrono() - t;
+        printf("%d\n", b);
+        fprintf(stderr, "temps : %.2f s\n", t);
+        return 0;
+    }
+    fprintf(stderr, "usage : %s [-v] [-a reglage] X | test\n", argv[0]);
+    return 2;
+}
