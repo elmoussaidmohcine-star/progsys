@@ -106,8 +106,8 @@ Lelechenko calcule chaque M(y) séparément en y^(2/3), ce qui donne 7/15. La ta
 
 - **Aucun ingrédient n'est nouveau.** L'identité vient de Polymath4, le calcul de D en y^(1/3) est connu, la table partagée de Mertens aussi.
 - **L'exposant 4/9 pour la parité de π(x)** : je ne l'ai trouvé dans aucune source. Le seul exposant explicite que j'ai lu est 7/15.
-- **Réserve.** Ma recherche a été brève (trois requêtes, deux articles lus). Un article de T. Oliveira e Silva sur ce sujet précis est cité comme « en préparation » en 2012 ; je ne l'ai pas trouvé. Il est possible que 4/9, ou mieux, soit déjà connu.
-- **Rigueur.** Le décompte 4/9 est un calcul de coût de ma part, confirmé par la mesure (0,45), pas une démonstration rédigée.
+- **Réserve.** J'ai fait cinq requêtes et lu deux articles sur ce point. Aucune source trouvée ne donne 4/9. Un article de T. Oliveira e Silva sur ce sujet précis est cité comme « en préparation » en 2012 ; il ne semble pas avoir été publié, et je ne connais pas son contenu. Une page récente annonce un temps x^(o(1)) pour la parité ; elle n'est pas vérifiée, je n'ai pas pu la lire et je ne m'appuie pas dessus.
+- **Rigueur.** Le décompte 4/9 est démontré en annexe, en admettant le coût y^(1/3) du calcul de D, qui est publié. La mesure (0,45) le confirme.
 
 Si c'est nouveau, c'est une amélioration mineure d'un résultat de 2013, pas une percée.
 
@@ -155,7 +155,7 @@ Ce décompte modulo 3 est de moi et n'est pas vérifié dans la littérature.
 
 **Option C — Parité sur un intervalle.** La même méthode dit si un intervalle [a, b] contient un nombre impair de premiers. C'était le but de Polymath4 : trouver un premier de façon déterministe.
 
-**Mon avis :** A. C'est court, et c'est là qu'il y a quelque chose à gagner.
+**Mon avis :** A. La démonstration du coût est maintenant en annexe ; il reste à la faire relire par un spécialiste, ce que je ne peux pas faire moi-même.
 
 ---
 
@@ -179,3 +179,39 @@ Sources lues :
 - Polymath, *Deterministic methods to find primes*, arXiv 1009.3956 (section 2).
 - A. Lelechenko, *Parity of the number of primes in a given interval and algorithms of the sublinear summation*, arXiv 1305.1639.
 - Hirsch, Kessler, Mendlovic, arXiv 2212.09857.
+
+---
+
+## Annexe — Démonstration du coût x^(4/9)
+
+**Énoncé.** Si D(y) se calcule en O(y^(1/3+ε)) opérations, alors π(x) mod 2 se calcule en O(x^(4/9+ε)) opérations et O(x^(4/9)) mémoire.
+
+L'hypothèse est publiée : esquisse dans Polymath4, algorithme détaillé dans Sladkey (arXiv 1206.3369).
+
+**Étape 0 — Réduction.** Par la section 4.1, il suffit de calculer F(x) = Σ_{d ≤ √x} μ(d)·D(⌊x/d²⌋) modulo 4, puis π(x^(1/j)) pour j ≥ 2. Ces derniers coûtent au plus x^(3/8) par la table du rapport n°2.
+
+**Étape 1 — Table.** On pose D₀ = x^(1/3) et U = x^(4/9). Un crible donne μ(n) et M(n) pour n ≤ U, et τ(m) pour m ≤ x^(1/3). Coût : O(U log U) = O(x^(4/9+ε)). On a D₀ ≤ U.
+
+**Étape 2 — Petits d.** Pour d ≤ D₀, on calcule D(⌊x/d²⌋). Coût :
+
+    Σ_{d ≤ D₀} (x/d²)^(1/3+ε)  ≤  x^(1/3+ε) · Σ_{d ≤ D₀} d^(−2/3)  =  O(x^(1/3+ε) · D₀^(1/3))  =  O(x^(4/9+ε))
+
+**Étape 3 — Grands d.** Les couples (d, m) avec d > D₀ et d²m ≤ x vérifient m < x/D₀² = x^(1/3). En échangeant les sommes :
+
+    Σ_{d > D₀} μ(d)·D(⌊x/d²⌋)  =  Σ_{m ≤ x^(1/3)} τ(m) · [ M(⌊√(x/m)⌋) − M(D₀) ]
+
+C'est exact car D(⌊x/d²⌋) = Σ_{m ≤ x/d²} τ(m).
+
+**Étape 4 — Coût d'un M(y).** Pour y > U, on utilise M(v) = 1 − Σ_{i ≥ 2} M(⌊v/i⌋), appliquée aux v = ⌊y/k⌋ pour k ≤ y/U, par v croissants. Les valeurs ⌊v/i⌋ ≤ U sont lues dans la table ; les autres sont de la forme ⌊y/(ki)⌋ avec ki ≤ y/U, déjà calculées. Chaque v coûte O(√v). Donc
+
+    coût de M(y)  =  Σ_{k ≤ y/U} O(√(y/k))  =  O(√y · √(y/U))  =  O(y / √U)
+
+**Étape 5 — Coût de tous les M.** Avec y = √(x/m) :
+
+    Σ_{m ≤ x^(1/3)} √(x/m) / √U  =  O(√x · x^(1/6) / x^(2/9))  =  O(x^(4/9))
+
+**Conclusion.** Chaque étape coûte O(x^(4/9+ε)). La mémoire est celle de la table, O(x^(4/9)).
+
+**Pourquoi 4/9 est l'équilibre.** Avec D₀ = x^a, l'étape 2 coûte x^((1+a)/3) et les étapes 1 et 5, pour le meilleur U, coûtent x^(2(1−a)/3). L'égalité donne a = 1/3.
+
+**Ce qui n'est pas démontré ici.** Que 4/9 soit optimal, et que le résultat soit absent de la littérature.
