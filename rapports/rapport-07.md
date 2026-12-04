@@ -98,9 +98,10 @@ C'était l'option B du rapport n°6, et le but de Polymath4.
 | intervalle | premier trouvé | calculs de parité | temps |
 |---|---|---|---|
 | [10¹², 2·10¹²] | 1 090 033 917 559 | 42 | 1,1 s |
-| [10¹⁸, 2·10¹⁸] | 1 408 386 055 787 065 891 | 62 | 367 s |
+| [10¹⁸, 2·10¹⁸] | 1 408 386 055 787 065 891 | 62 | 139 s (367 s avant le changement de seuils) |
+| [10²⁰, 2·10²⁰] | 107 988 911 287 502 766 349 | non relevé | non relevé |
 
-Les deux nombres ont été confirmés premiers par un test de Miller–Rabin indépendant. Les temps datent d'avant le changement de seuils.
+Les trois nombres passent un test de Miller–Rabin indépendant (13 bases). Ce test est déterministe pour les deux premiers ; pour le troisième, au-delà de 2⁶⁴, il ne l'est pas en toute rigueur, et la garantie vient de la méthode elle-même.
 
 **Portée.** C'est une démonstration, pas un outil : un test de primalité classique trouve un premier de cette taille en une fraction de seconde. L'intérêt est théorique (méthode déterministe, coût garanti).
 
