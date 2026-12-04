@@ -2,6 +2,9 @@
  * parite.c - parite de pi(x) en temps ~ x^(4/9), donc SOUS la racine de x.
  *
  *   ./parite [-v] [-a A] X     affiche pi(X) mod 2   (X entier, 10^18 ou 2^64 ; jusqu'a ~5.10^22)
+ *   ./parite intervalle A B    parite du nombre de premiers dans [A, B]
+ *   ./parite trouver A B       si ce nombre est impair, trouve un premier de [A, B]
+ *                              par dichotomie, sans aucun test de primalite
  *   ./parite test              verifications
  *
  * Idee (Polymath4, arXiv 1009.3956, section 2) : 2^omega(n) vaut 1 pour n = 1,
@@ -485,6 +488,50 @@ int main(int argc, char **argv)
     }
     if (argc == 2 && !strcmp(argv[1], "test"))
         return tests();
+    if (argc == 4 && (!strcmp(argv[1], "intervalle") || !strcmp(argv[1], "trouver"))) {
+        /* parite du nombre de premiers dans [A, B], puis dichotomie */
+        u128 a = lire(argv[2]), b = lire(argv[3]);
+        if (a < 1 || a > b || b >> 84) {
+            fprintf(stderr, "il faut 1 <= A <= B\n");
+            return 1;
+        }
+        double t = chrono();
+        int sauve = bavard, appels = 2;
+        bavard = 0;
+        int pa = parite_pi(a - 1), pb = parite_pi(b); /* pa = pi(a-1) mod 2 */
+        printf("nombre de premiers dans [A, B] : %s\n", pa ^ pb ? "impair" : "pair");
+        if (!strcmp(argv[1], "trouver")) {
+            if (!(pa ^ pb)) {
+                printf("nombre pair : la dichotomie ne peut pas demarrer\n");
+            } else {
+                /* invariant : [a, b] contient un nombre impair de premiers */
+                while (a < b) {
+                    u128 m = a + (b - a) / 2;
+                    int pm = parite_pi(m);
+                    appels++;
+                    if (pa ^ pm)
+                        b = m; /* [a, m] impair */
+                    else {
+                        a = m + 1; /* ]m, b] impair */
+                        pa = pm;
+                    }
+                    if (sauve)
+                        fprintf(stderr, "  reste %.3g entiers\n", (double)(b - a + 1));
+                }
+                char buf[64];
+                int k = 0;
+                for (u128 v = a; v; v /= 10)
+                    buf[k++] = (char)('0' + (int)(v % 10));
+                printf("premier trouve : ");
+                while (k)
+                    putchar(buf[--k]);
+                printf("\n(un intervalle reduit a un entier et contenant un nombre impair"
+                       " de premiers : cet entier est premier)\n");
+            }
+        }
+        fprintf(stderr, "%d calculs de parite, temps : %.2f s\n", appels, chrono() - t);
+        return 0;
+    }
     if (argc == 2) {
         u128 x = lire(argv[1]);
         if (x >> 84) {
@@ -498,6 +545,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "temps : %.2f s\n", t);
         return 0;
     }
-    fprintf(stderr, "usage : %s [-v] [-a reglage] X | test\n", argv[0]);
+    fprintf(stderr, "usage : %s [-v] [-a reglage] X | intervalle A B | trouver A B | test\n",
+            argv[0]);
     return 2;
 }
