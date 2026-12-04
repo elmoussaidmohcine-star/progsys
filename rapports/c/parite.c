@@ -1,7 +1,7 @@
 /*
  * parite.c - parite de pi(x) en temps ~ x^(4/9), donc SOUS la racine de x.
  *
- *   ./parite [-v] [-a A] X     affiche pi(X) mod 2   (X entier ou 10^18, jusqu'a ~10^25)
+ *   ./parite [-v] [-a A] X     affiche pi(X) mod 2   (X entier, 10^18 ou 2^64 ; jusqu'a ~5.10^22)
  *   ./parite test              verifications
  *
  * Idee (Polymath4, arXiv 1009.3956, section 2) : 2^omega(n) vaut 1 pour n = 1,
@@ -260,10 +260,12 @@ static int parite_pi(u128 x)
     if (D0 > rx)
         D0 = rx;
     u64 borne = (u64)pow((double)x / D0, 2.0 / 3.0);
-    if (borne < D0)
-        borne = D0;
+    if (borne < D0 && (double)D0 <= table_max)
+        borne = D0; /* sinon mu(d) pour U < d <= D0 vient d'un crible par blocs */
     if (borne > rx)
         borne = rx;
+    if (borne < 2)
+        borne = 2;
     crible_mu(borne);
     t1 = chrono();
     if (bavard)
@@ -273,10 +275,55 @@ static int parite_pi(u128 x)
 
     /* petits d : somme mu(d) D(x/d^2) */
     u64 F = 0;
+    u64 fin_table = D0 < U ? D0 : U;
 #pragma omp parallel for schedule(dynamic, 16) reduction(+ : F)
-    for (u64 d = 1; d <= D0; d++)
+    for (u64 d = 1; d <= fin_table; d++)
         if (mu[d])
             F += (u64)(i64)mu[d] * D(x / ((u128)d * d));
+    if (D0 > U) {
+        /* mu sur ]U, D0] par blocs : produit des facteurs premiers <= sqrt(D0) */
+        u64 rd = racine_j(D0, 2), B = 1u << 22;
+        u64 *prod = xmalloc(B * sizeof(u64));
+        signed char *mb = xmalloc(B);
+        for (u64 lo = U + 1; lo <= D0; lo += B) {
+            u64 len = D0 - lo + 1 < B ? D0 - lo + 1 : B;
+            for (u64 j = 0; j < len; j++) {
+                prod[j] = 1;
+                mb[j] = 1;
+            }
+            for (u64 p = 2; p <= rd; p++) {
+                if (mu[p] != -1 || Mtab[p] - Mtab[p - 1] != -1)
+                    continue;
+                int premier = 1; /* mu(p) = -1 : p premier ou produit de 3 premiers... */
+                for (u64 q = 2; q * q <= p; q++)
+                    if (p % q == 0) {
+                        premier = 0;
+                        break;
+                    }
+                if (!premier)
+                    continue;
+                for (u64 j = (p - lo % p) % p; j < len; j += p) {
+                    prod[j] *= p;
+                    mb[j] = -mb[j];
+                }
+                u64 p2 = p * p;
+                for (u64 j = (p2 - lo % p2) % p2; j < len; j += p2)
+                    mb[j] = 0;
+            }
+#pragma omp parallel for schedule(dynamic, 16) reduction(+ : F)
+            for (u64 j = 0; j < len; j++) {
+                int m = mb[j];
+                if (!m)
+                    continue;
+                if (prod[j] < lo + j)
+                    m = -m; /* un facteur premier > sqrt(D0) restant */
+                u64 d = lo + j;
+                F += (u64)(i64)m * D(x / ((u128)d * d));
+            }
+        }
+        free(prod);
+        free(mb);
+    }
     t1 = chrono();
     if (bavard)
         fprintf(stderr, "  d <= %-10llu (hyperboles)        %7.2f s\n",
@@ -292,7 +339,7 @@ static int parite_pi(u128 x)
             for (u64 b = a; b <= mmax; b += a)
                 tau[b]++;
         taille_tampon = rx / U + 2;
-        i64 M0 = Mtab[D0];
+        i64 M0 = mertens(D0);
 #pragma omp parallel reduction(+ : F)
         {
 #pragma omp for schedule(dynamic, 64)
@@ -318,7 +365,7 @@ static int parite_pi(u128 x)
     }
     /* F = 1 + 2 (pi(x) + pi(x^(1/2)) + pi(x^(1/3)) + ...) mod 4 */
     int b = (int)((F - 1) / 2 & 1);
-    for (int j = 2; j < 64; j++) {
+    for (int j = 2; j < 128; j++) {
         u64 r = racine_j(x, j);
         if (r < 2)
             break;
@@ -373,13 +420,15 @@ static int tests(void)
             for (u64 j = i * i; j <= M; j += i)
                 c[j] = 0;
     u64 cum = 0;
-    static const double regl[] = {0.3, 1.0, 2.5, 8.0};
+    static const double regl[] = {0.3, 1.0, 2.5, 8.0, 1.0, 1.0};
+    static const double tmax[] = {1.2e9, 1.2e9, 1.2e9, 1.2e9, 40, 110}; /* petites tables : crible par blocs */
     for (u64 x = 0; x <= M; x++) {
         cum += c[x];
         if (x > 3000 && x % 53)
             continue;
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 6; i++) {
             reglage = regl[i];
+            table_max = tmax[i];
             vus++;
             if (parite_pi(x) != (int)(cum & 1)) {
                 printf("ERREUR parite pi(%llu), reglage %.1f\n", (unsigned long long)x,
@@ -390,6 +439,7 @@ static int tests(void)
     }
     free(c);
     reglage = 1.0;
+    table_max = 1.2e9;
     printf("parite contre crible, %llu calculs pour x <= %llu : %s\n",
            (unsigned long long)vus, (unsigned long long)M, ok2 ? "OK" : "ERREUR");
     ok &= ok2;
@@ -399,10 +449,10 @@ static int tests(void)
                                50847534, 455052511, 4118054813ull, 37607912018ull,
                                346065536839ull, 3204941750802ull, 29844570422669ull,
                                279238341033925ull, 2623557157654233ull,
-                               24739954287740860ull};
+                               24739954287740860ull, 234057667276344607ull};
     printf("\n  n   pi(10^n) mod 2   attendu   temps(s)\n");
     u64 x = 1;
-    for (int n = 1; n <= 18; n++) {
+    for (int n = 1; n <= 19; n++) {
         x *= 10;
         double t = chrono();
         int b = parite_pi(x);
@@ -412,6 +462,11 @@ static int tests(void)
                b == att ? "OK" : "ERREUR");
         ok &= b == att;
     }
+    /* 4. au-dela de 2^64 : pi(2^64) = 425656284035217743, pi(10^20) = 2220819602560918840 */
+    int b64 = parite_pi((u128)1 << 64), b20 = parite_pi((u128)10000000000ull * 10000000000ull);
+    printf("pi(2^64) mod 2 = %d (attendu 1), pi(10^20) mod 2 = %d (attendu 0) : %s\n", b64, b20,
+           b64 == 1 && b20 == 0 ? "OK" : "ERREUR");
+    ok &= b64 == 1 && b20 == 0;
     printf("\n%s\n", ok ? "TOUT EST CORRECT" : "DES ERREURS");
     return !ok;
 }
@@ -433,7 +488,7 @@ int main(int argc, char **argv)
     if (argc == 2) {
         u128 x = lire(argv[1]);
         if (x >> 84) {
-            fprintf(stderr, "X trop grand (limite : environ 10^25)\n");
+            fprintf(stderr, "X trop grand\n");
             return 1;
         }
         double t = chrono();
