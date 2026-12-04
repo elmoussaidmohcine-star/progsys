@@ -9,7 +9,7 @@
 #     G = somme chi(b) W[a][b] dans Z[i], et modulo (2+2i) la parite du nombre de n = P.Q <= x
 #     (deux puissances de premiers distincts) avec chi(P), chi(Q) dans {i, -i} : un bit "quadratique".
 # d^2 n'est pas 1 modulo q en general : il faut les sommes de mu par classe de d (table + recurrence).
-# Usage : python3 gen_classes_q.py           (tests, environ 100 s)
+# Usage : python3 gen_classes_q.py           (tests, environ 70 s)
 #         python3 gen_classes_q.py 10^12 5   (un calcul)
 import sys
 import time
@@ -396,7 +396,7 @@ def reference_crible(x, q):
     return pic, p11 + p33 + p13, p11 + p33
 
 
-PI_PUBLIE = {10 ** 10: 455052511, 10 ** 11: 4118054813, 10 ** 12: 37607912018}
+PI_PUBLIE = {10 ** 10: 455052511, 10 ** 11: 4118054813, 10 ** 12: 37607912018, 10 ** 13: 346065536839}
 
 
 def tests():
@@ -445,23 +445,20 @@ def tests():
             verdict("q=%d : bit quadratique (parites de P_nn et P_egal) contre le denombrement direct" % q, bq)
 
     # 3. x moyens contre un crible complet (reference independante)
-    for q, x in ((5, 10 ** 7), (7, 10 ** 7), (13, 10 ** 7), (16, 3 * 10 ** 7), (5, 10 ** 8), (7, 10 ** 8)):
+    for q, x in ((5, 10 ** 7), (7, 10 ** 7), (13, 10 ** 7), (16, 3 * 10 ** 7), (5, 10 ** 8), (7, 10 ** 8), (13, 10 ** 8), (5, 10 ** 9)):
         t = time.time()
         parN, parpi, quad = calcule(x, q)
         t1 = time.time() - t
         pic, pnn, peg = reference_crible(x, q)
         bon = all(parpi[c] == pic[c] % 2 for c in pic)
-        txt = "q=%d x=%.0e : parites de pi(x;q,c) = %s" % (q, x, [parpi[c] for c in sorted(parpi)])
+        txt = "q=%d x=%.0e contre un crible complet : parites de pi(x;q,c) = %s" % (q, x, [parpi[c] for c in sorted(parpi)])
         if quad is not None:
             bon &= quad == (pnn % 2, peg % 2)
             txt += " ; (P_nn, P_egal) mod 2 = %s, reference P_nn=%d P_egal=%d" % (quad, pnn, peg)
         verdict(txt + " ; %.1f s" % t1, bon)
 
     # 4. grands x : seule la somme des bits est comparable a la parite publiee de pi(x)
-    for q, x in ((5, 10 ** 10), (7, 10 ** 10), (5, 10 ** 11), (5, 10 ** 12)):
-        if time.time() - t_debut > 75 and x >= 10 ** 12:
-            print("       (10^12 saute : temps ; lancer  python3 gen_classes_q.py 10^12 5)")
-            continue
+    for q, x in ((5, 10 ** 10), (7, 10 ** 10), (13, 10 ** 10), (5, 10 ** 11), (5, 10 ** 12), (7, 10 ** 12), (5, 10 ** 13)):
         t = time.time()
         parN, parpi, quad = calcule(x, q, verbeux=True)
         t1 = time.time() - t

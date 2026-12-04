@@ -3,7 +3,7 @@
 # combinaison lineaire sur F2 (resp. F3) des bits (resp. chiffres en base 3) de quantites bon marche ?
 # Methode : algebre lineaire exacte sur un echantillon d'ajustement, puis controle sur des x mis de cote.
 # Les identites connues doivent etre retrouvees par le meme code : ce sont les controles.
-# Usage : python3 gen_recherche_lin.py        (environ 80 s)
+# Usage : python3 gen_recherche_lin.py        (environ 45 s)
 import time
 import numpy as np
 from gen_commun import Table, echantillon, BaseF2, en_entier, traits_binaires, traits_racine
@@ -46,15 +46,16 @@ def main():
 
     # ------------------------------------------------------------ F2
     rac = traits_racine(tab)
-    hors_quart = traits_binaires(tab, familles={f for f in set(tab.famille.values()) if f != "G quartique"})
-    quart = traits_binaires(tab, familles={"G quartique"})
+    nouvelles = {"G quartique", "G reel", "W (classes)"}
+    hors_quart = traits_binaires(tab, familles={f for f in set(tab.famille.values()) if f not in nouvelles})
+    quart = traits_binaires(tab, familles=nouvelles)
     cible = {k: en_entier(v) for k, v in tab.cible.items() if k != "pi mod 3"}
 
     base = BaseF2(n_train)
     for nom, v in rac + hors_quart:
         base.ajoute(en_entier(v))
     n1 = len(rac) + len(hors_quart)
-    print("etape 1 : %d traits binaires (bits 0..3 ; sans la famille quartique), rang %d sur %d x ; %.0f s"
+    print("etape 1 : %d traits binaires (bits 0..3 ; sans les familles W, G reel, G quartique), rang %d sur %d x ; %.0f s"
           % (n1, base.rang, n_train, time.time() - t0))
     verdict("aucune relation fausse (vraie sur l'ajustement, fausse sur le controle) : %d" % base.fausses, base.fausses == 0)
     verdict("rang nettement inferieur au nombre de x d'ajustement (sinon tout s'ajuste)", base.rang < 0.5 * n_train)
@@ -74,15 +75,15 @@ def main():
     bilan(controles, True, "etape 1")
     print("--- cibles principales")
     bilan(principales, False, "etape 1")
-    print("--- bits quadratiques, sans la famille quartique (ne doivent pas etre trouves), et controles negatifs")
+    print("--- bits quadratiques (paires de non-residus) : absents tant que les familles W et G manquent ; controles negatifs")
     bilan(quadr + ["P_rr(5) mod 2", "bruit"], False, "etape 1")
 
     for nom, v in quart:
         base.ajoute(en_entier(v))
-    print("etape 2 : + %d traits de la famille quartique (prod (1 + chi(p^k)), chi d'ordre 4 modulo 5, 13, 16), rang %d ; %.0f s"
+    print("etape 2 : + %d traits des familles W (factorisations premieres entre elles, par classes), G reel, G quartique ; rang %d ; %.0f s"
           % (len(quart), base.rang, time.time() - t0))
     verdict("aucune relation fausse : %d" % base.fausses, base.fausses == 0)
-    print("--- bits quadratiques : identite nouvelle de la section 3 (doivent etre trouves)")
+    print("--- bits quadratiques : identite de la section 3 (doivent etre trouves)")
     bilan(quadr, True, "etape 2")
     print("--- cibles principales et controles negatifs")
     bilan(principales + ["P_rr(5) mod 2", "bruit"], False, "etape 2")
@@ -113,7 +114,7 @@ def main():
     rng = np.random.default_rng(3)
     # sans le controle
     M = np.array(lignes + [t3, rng.integers(0, 3, len(sel)).astype(np.int8)], dtype=np.int8)
-    rang = elimination_F3(M, len(sel) - n_te3 if False else n_tr3)
+    rang = elimination_F3(M, n_tr3)
     r_cible, r_bruit = M[n_traits], M[n_traits + 1]
     print("F3 : %d traits (chiffres en base 3 de C mod 9 et leurs carres), rang %d sur %d x ; %.0f s" % (n_traits, rang, n_tr3, time.time() - t0))
     verdict("[F3] rang nettement inferieur au nombre de x", rang < 0.5 * n_tr3)

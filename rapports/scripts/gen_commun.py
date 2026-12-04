@@ -311,6 +311,11 @@ class Table:
         self._ajoute("Fb = S mu^2 2^omega", deux_om * self.sanscarre, "coeur", coeur=True, mod9=True)
         self._ajoute("S n 2^omega", n * deux_om, "poids n", coeur=True)
         self._ajoute("S n mu^2", n * self.sanscarre, "poids n", coeur=True)
+        for q in (3, 4, 5, 7, 8, 12, 13, 16):
+            for c in range(1, q):
+                if gcd(c, q) == 1:
+                    self._ajoute("S%d[%d] = S_{n=%d mod %d} 2^omega" % (q, c, c, q), np.where(n % q == c, deux_om, 0),
+                                 "S (classes)", coeur=(q <= 8), mod9=(q <= 8))
         # 3^omega : controle seulement (somme a trois variables, PAS bon marche)
         pref3 = np.cumsum(np.where(n >= 1, 3 ** om, 0))
         self.controle9 = {"S 3^omega [pas bon marche]": {1: (pref3[self.xs] % 9).astype(np.int8)}}
@@ -359,9 +364,6 @@ class Table:
             del t
             for (a, b), arr in w.items():
                 self._ajoute("W%d[%d,%d]" % (q, a, b), arr, "W (classes)", mod9=(q in (3, 4)))
-            for c in unites:
-                s = sum(w[(a, c * pow(a, -1, q) % q)].astype(np.int64) for a in unites)
-                self._ajoute("S%d[%d] = S_{n=%d mod %d} 2^omega" % (q, c, c, q), s, "S (classes)", coeur=True, mod9=True)
             # caracteres reels de ce module : G+ = somme prod (1 + psi(p^k)), au total et par classe de n
             for nom, (qq, vals) in CAR_REELS.items():
                 if qq != q or nom in ("p2", "p3"):
