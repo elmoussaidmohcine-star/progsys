@@ -115,10 +115,22 @@ Détail dans `rapports/recherche-modulo.md`. J'ai relancé les cinq scripts de c
 |---|---|---|
 | π(x) mod 4 sous √x | non : il faudrait la parité du nombre d'entiers ≤ x à deux facteurs premiers | identité prouvée et vérifiée |
 | π(x) mod 3 sous √x | non : il faut une somme à trois variables ; meilleur coût connu x^(1/2), programmé ici x^(5/9) | ouvert |
-| parité du nombre de premiers ≡ a mod q | oui, sous √x | programmé pour q = 3, 4, 6 ; vérifié jusqu'à 10¹¹ |
+| parité du nombre de premiers ≡ a mod q | oui, sous √x | programmé en C pour q divisant 24 ; vérifié bit par bit jusqu'à 10¹³ |
 | reconstituer π(x) par restes chinois | non : pour 10²⁰ il faut tous les modules premiers jusqu'à 31 | décompte |
 
 **Raison de structure.** Avec des sommes à deux variables, seul le module 2 est accessible : démonstration élémentaire dans le fichier, section 5. Ce n'est pas un théorème d'impossibilité générale ; une idée hors de cette famille n'est pas exclue.
+
+**Programme en C : `classes.c`.** Écrit par un agent sur le modèle de `parite.c`, pour les modules 2, 3, 4, 6, 8, 12 et 24. J'ai relancé son test : tout passe (103 s).
+
+| x | modulo 4 (classes 1 et 3) | modulo 3 (classes 1 et 2) |
+|---|---|---|
+| 10¹⁸ | 2,0 s | 2,6 s |
+| 10¹⁹ | 5,4 s | 7,2 s |
+| 10²⁰ | 15 s | 20 s |
+
+- Le temps est multiplié par 2,7 à 2,8 par décade : nettement sous √x (3,16), sans départager 3/7 et 4/9. Temps de l'agent, sauf 10¹⁸ modulo 4 que j'ai remesuré.
+- Exemple : parmi les premiers jusqu'à 10¹⁸, ceux ≡ 1 mod 4 sont en nombre pair, ceux ≡ 3 mod 4 en nombre impair.
+- Chaque bit est contrôlé contre un comptage exact indépendant jusqu'à 10¹³. Au-delà, seule leur somme est contrôlée, contre la parité de π(10ⁿ), jusqu'à 10²¹.
 
 Les parités par classe sont des informations nouvelles sur les nombres premiers, mais leur somme ne redonne que la parité de π(x). Polymath4 les mentionne déjà.
 
@@ -198,8 +210,6 @@ Ce que je ne sais pas :
 
 **Option A — Faire relire.** La note `rapports/note-parity.md` (en anglais, trois pages) est prête pour un spécialiste. Elle pose quatre questions précises. C'est la suite que je recommande.
 
-**Option B — Parités par classe en C.** Confirmer l'exposant pour π(x; q, a) avec un programme équilibré.
-
 **Option C — Σ τ₃ sous √x.** Seule piste identifiée vers π(x) mod 3. Problème de recherche ouvert ; je n'ai pas d'idée d'attaque.
 
 ---
@@ -212,6 +222,7 @@ Ce que je ne sais pas :
 | `rapports/note-parity.md` | note en anglais pour relecture |
 | `rapports/recherche-modulo.md` | π(x) modulo 3, 4, 8 ; parités par classe ; obstruction |
 | `rapports/scripts/modulo_*.py` | cinq scripts de contrôle |
+| `rapports/c/classes.c` | parités du nombre de premiers par classe modulo q, q divisant 24 |
 | `rapports/c/lmo.c` | π(x) entier, méthode de Lagarias–Miller–Odlyzko, plusieurs cœurs |
 | `rapports/notes-3-7.md` | calcul groupé de Mertens |
 | `rapports/c/mertens_fft.c`, `rapports/c/parite37.c` | programmes associés |
