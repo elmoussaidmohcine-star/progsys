@@ -188,7 +188,7 @@ Ces trois valeurs coïncident avec les valeurs publiées (citées de mémoire). 
 
 Ce que je ne sais pas :
 
-- si 3/7 est déjà connu. La recherche du rapport n°6 visait 4/9 et 3/7 et n'a rien trouvé ; elle était courte ;
+- si 3/7 est déjà connu. La recherche du rapport n°6 visait 4/9 et 3/7 et n'a rien trouvé. Trois requêtes de plus cette nuit, centrées sur 3/7 : rien non plus. Cela reste une recherche courte, et l'article annoncé d'Oliveira e Silva reste introuvable ;
 - si le coût x^(1/3) de notre routine pour D est démontré pour cette routine précise. Les mesures le confirment, la preuve s'appuie sur la littérature.
 
 ---
