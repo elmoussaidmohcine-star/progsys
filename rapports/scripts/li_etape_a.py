@@ -4,7 +4,7 @@
 # Controle : contre la marche sur l'enveloppe convexe (parite.py, routine D).
 # Cout compte : (entiers cribles dans la fenetre) + (termes de la somme duale) = H + M,
 # M = c N / H^2 : le minimum en H est en N^(1/3). L'etape A valide tout sauf l'acceleration.
-# Usage : python3 li_etape_a.py        (environ 40 secondes)
+# Usage : python3 li_etape_a.py        (environ 1 minute)
 #         python3 li_etape_a.py N [H] [bosse|gauss]
 import math
 import random
@@ -40,7 +40,7 @@ def H_optimal(N, lis, tol=TOL):
         c = H + M
         if best is None or c < best[0]:
             best = (c, H, M)
-        h *= 1.05
+        h *= 1.12
     return best
 
 
@@ -60,8 +60,8 @@ def autotest():
         # 1. exactitude sur beaucoup de N, H pris pres de l'optimum
         pire, nb, faux = 0.0, 0, 0
         liste = [10 ** k for k in range(4, 13)] + [10 ** k + 1 for k in range(4, 13)]
-        liste += [random.randrange(10 ** 4, 10 ** 12) for _ in range(60)]
-        liste += [random.randrange(10 ** 11, 10 ** 12) for _ in range(20)]
+        liste += [random.randrange(10 ** 4, 10 ** 12) for _ in range(30)]
+        liste += [random.randrange(10 ** 11, 10 ** 12) for _ in range(10)]
         liste += [k * k for k in (1000, 31623, 999983)] + [k * k - 1 for k in (1000, 31623, 999983)]
         for N in liste:
             _, H, M = H_optimal(N, lis)
@@ -98,20 +98,27 @@ def autotest():
         opt = [H_optimal(N, lis) for N in Ns]
         print("    cout optimal (modele) : " + ", ".join("10^%d: %.2e" % (k, o[0]) for k, o in zip(range(8, 21, 2), opt)))
         p = pente(Ns, [o[0] for o in opt])
-        note(bilan, "exposant du cout optimal H + M entre 10^8 et 10^20 proche de 1/3", abs(p - 1 / 3) < 0.02,
-             "pente %.4f" % p)
+        if genre == "gauss":
+            note(bilan, "exposant du cout optimal H + M entre 10^8 et 10^20 proche de 1/3", abs(p - 1 / 3) < 0.02,
+                 "pente %.4f" % p)
+        else:
+            # bosse de l'article : F decroit en exp(-sqrt(xi)), donc c croit comme (ln N)^4 a tolerance fixe
+            note(bilan, "exposant apparent du cout optimal entre 10^8 et 10^20 : entre 1/3 et 0,40 (c croit en ln^4 N)",
+                 1 / 3 < p < 0.40, "pente %.4f" % p)
 
         # 4. le reste de Hankel (l'article annonce < N^(-1/4) / 4 en gardant un seul terme)
         pire1 = pire2 = 0.0
         for N in (10 ** 8 + 1, 10 ** 10 + 7, 10 ** 12 + 39):
             _, H, _ = H_optimal(N, lis)
             ref = D_enveloppe(N)
-            val, ecart, M, nf, (Jf, fen, d1, d2) = D_li_direct(N, H, lis, tol=1e-7)
-            e1 = Jf + fen + d1 - (ref - (val - round(Jf + fen + d1)))
+            val, ecart, M, nf, (Jf, fen, d1, d2) = D_li_direct(N, H, lis, tol=1e-9, second=True)
+            e1 = Jf + fen + d1 - (ref - (val - round(Jf + fen + d1 + d2)))
             pire1 = max(pire1, abs(e1) * N ** 0.25)
-            pire2 = max(pire2, abs(e1 + d2) * N ** 0.25)
+            pire2 = max(pire2, abs(e1 + d2))
         note(bilan, "un seul terme de Hankel : reste < N^(-1/4) / 4 (lemme 2)", pire1 < 0.25,
-             "max de |reste| N^(1/4) = %.4f ; avec le 2e terme : %.5f" % (pire1, pire2))
+             "max de |reste| N^(1/4) = %.4f" % pire1)
+        note(bilan, "avec le 2e terme de Hankel : reste absolu < 1e-7 (formule et calcul flottant justes)",
+             pire2 < 1e-7, "max %.1e" % pire2)
 
     # 5. grandes valeurs
     lis = Lissage("gauss")

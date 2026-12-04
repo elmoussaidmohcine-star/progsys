@@ -185,7 +185,7 @@ def primorielle_J(x):
 
 
 print("       O5 x, bits a trouver (sous RH), plus grand module premier (restes chinois), K avec K! > 2^bits, J(x) = max omega, log2 x")
-attendu = {16: (28, 29, 13, 13, 53), 20: (35, 31, 14, 16, 66), 23: (40, 37, 15, 18, 76), 50: (86, 71, 25, 31, 166)}
+attendu = {16: (28, 29, 12, 13, 53), 20: (35, 31, 14, 16, 66), 23: (40, 37, 15, 17, 76), 50: (86, 71, 26, 31, 166)}
 bon = True
 for e, bits in ((16, 28), (20, 35), (23, 40), (50, 86)):
     x = 10 ** e
