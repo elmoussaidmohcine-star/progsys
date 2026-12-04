@@ -98,6 +98,43 @@ Rien de nouveau depuis le rapport n°5 : la méthode ne donne qu'un bit. Pour π
 
 ---
 
+## 4 bis. Le 4/9 existe-t-il déjà ? Recherche du 4 décembre
+
+J'ai cherché plus largement si ce résultat est déjà publié.
+
+**Ce que j'ai fait :**
+
+- huit requêtes sur le web, dont trois approfondies, avec les exposants 4/9, 3/7 et 2/5 ;
+- trois requêtes dans le moteur de recherche d'arXiv ;
+- lecture de l'introduction et recherche par mots-clés dans quatre articles.
+
+**Ce que j'ai trouvé :**
+
+| source | ce qu'elle contient | exposant pour la parité |
+|---|---|---|
+| Polymath4, arXiv 1009.3956 (2010) | l'idée, et D(N) en N^(1/3) | 1/2 − c, c non précisé |
+| Lelechenko, arXiv 1305.1639 (2013) | le découpage en deux sommes | 7/15 |
+| Sladkey, arXiv 1206.3369 (2012) | D(N) en N^(1/3) ; cite un article d'Oliveira e Silva « en préparation » sur la parité | aucun |
+| Darren Li, arXiv 2609.29949 (septembre 2026) | D(N) en N^(9/28), méthode analytique | ne parle pas de parité |
+
+**Conclusion : je n'ai trouvé 4/9 nulle part.** Le seul exposant explicite publié reste 7/15.
+
+**Ce que cela ne prouve pas :**
+
+- L'article d'Oliveira e Silva n'a pas été retrouvé ; son contenu m'est inconnu.
+- Une recherche qui ne trouve rien ne démontre pas une absence. Un résultat de ce genre peut figurer dans une thèse, un exposé ou un forum.
+
+**Conséquence de l'article de Li.** Si D(N) se calcule en N^(9/28), le même découpage donne, sur le papier :
+
+| outil pour Mertens | avec D en N^(1/3) | avec D en N^(9/28) |
+|---|---|---|
+| table partagée (programmé) | 4/9 ≈ 0,444 | 19/43 ≈ 0,442 |
+| calcul groupé de Hirsch–Kessler–Mendlovic | 3/7 ≈ 0,429 | 14/33 ≈ 0,424 |
+
+La colonne de droite repose sur un article de deux mois que je n'ai pas vérifié. Je ne l'ai pas programmée.
+
+---
+
 ## 5. Où est la limite atteinte
 
 | limite | valeur | nature |
