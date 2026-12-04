@@ -43,8 +43,8 @@
  * bloc masque (cela remplace l'arbre de Fenwick ; rien n'est en log).
  * Le crible n'a besoin, a la hauteur n, que des premiers <= sqrt(x/n).
  *
- * Un seul fil d'execution. Memoire : environ 5 octets par entier <= y
- * (20 Mo pour 10^15, 150 Mo pour 10^18, 500 Mo pour 10^19).
+ * Un seul fil d'execution. Memoire : environ 3,5 octets par entier <= y
+ * (quelques Mo pour 10^15, ~100 Mo pour 10^18, 380 Mo mesures pour 2^64 - 1).
  */
 #if defined(__x86_64__) || defined(__i386__)
 #pragma GCC target("popcnt")
