@@ -121,7 +121,8 @@ J'ai cherché plus largement si ce résultat est déjà publié.
 
 **Ce que cela ne prouve pas :**
 
-- L'article d'Oliveira e Silva n'a pas été retrouvé ; son contenu m'est inconnu.
+- L'article d'Oliveira e Silva (« Efficient Computation of the Parity of the Prime Counting Function ») a été cherché par son titre exact et par son auteur : aucune version publiée ni prépublication trouvée. Son contenu m'est inconnu.
+- Une page du site hexagonmath.org annonce la parité de π(x) en temps x^(o(1)), avec des preuves vérifiées par ordinateur. Je n'ai pas pu la lire (site hors de portée de cette session), le numéro qu'elle porte ne correspond pas à un article d'arXiv, et un tel résultat serait une percée majeure. Je la signale sans m'y fier.
 - Une recherche qui ne trouve rien ne démontre pas une absence. Un résultat de ce genre peut figurer dans une thèse, un exposé ou un forum.
 
 **Conséquence de l'article de Li.** Si D(N) se calcule en N^(9/28), le même découpage donne, sur le papier :
