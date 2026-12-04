@@ -10,7 +10,7 @@ racine: racine.c
 	$(CC) $(CFLAGS) -o $@ $< -lm
 
 parite: parite.c
-	$(CC) $(CFLAGS) -o $@ $< -lm
+	$(CC) $(CFLAGS) -fopenmp -o $@ $< -lm
 
 test: premiers racine parite
 	./premiers test

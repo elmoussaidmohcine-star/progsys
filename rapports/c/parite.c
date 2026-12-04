@@ -1,7 +1,7 @@
 /*
  * parite.c - parite de pi(x) en temps ~ x^(4/9), donc SOUS la racine de x.
  *
- *   ./parite [-v] [-a A] X     affiche pi(X) mod 2   (X entier ou 10^18)
+ *   ./parite [-v] [-a A] X     affiche pi(X) mod 2   (X entier ou 10^18, jusqu'a ~10^25)
  *   ./parite test              verifications
  *
  * Idee (Polymath4, arXiv 1009.3956, section 2) : 2^omega(n) vaut 1 pour n = 1,
@@ -35,6 +35,7 @@ typedef unsigned __int128 u128;
 
 static int bavard = 0;
 static double reglage = 1.0; /* D0 = reglage * x^(1/3) */
+static double table_max = 1.2e9;
 
 static double chrono(void)
 {
@@ -54,7 +55,7 @@ static void *xmalloc(size_t n)
 }
 
 /* plus grand r tel que r^j <= x */
-static u64 racine_j(u64 x, int j)
+static u64 racine_j(u128 x, int j)
 {
     u64 r = (u64)powl((long double)x, 1.0L / j);
     for (;;) { /* descendre tant que r^j > x */
@@ -82,15 +83,15 @@ static u64 racine_j(u64 x, int j)
  * l'hyperbole xy = N, par descente dans l'arbre de Stern-Brocot des pentes :
  * environ N^(1/3) etapes.
  */
-static u64 *px, *py; /* pile de pentes, agrandie au besoin */
-static int cap_pile;
+static _Thread_local u64 *px, *py; /* pile de pentes, agrandie au besoin */
+static _Thread_local int cap_pile;
 
-static u64 D(u64 N)
+static u64 D(u128 N)
 {
     if (N < 1)
         return 0;
     u64 v = racine_j(N, 2), w = racine_j(N, 3);
-    u64 x = N / v, y = N / x + 1, ret = 0;
+    u64 x = (u64)(N / v), y = (u64)(N / x) + 1, ret = 0;
     int h = 0;
     if (!cap_pile) {
         cap_pile = 1024;
@@ -131,7 +132,10 @@ static u64 D(u64 N)
                 }
                 px[h] = lx, py[h++] = ly;
             } else {
-                if ((u128)(x + mx) * (x + mx) * ly >= (u128)N * lx)
+                /* test (x+mx)^2 ly >= N lx ; un debordement a gauche vaut « vrai » */
+                u128 g;
+                if (__builtin_mul_overflow((u128)(x + mx) * (x + mx), (u128)ly, &g) ||
+                    g >= N * lx)
                     break;
                 rx = mx, ry = my;
             }
@@ -139,7 +143,7 @@ static u64 D(u64 N)
     }
 #undef DEDANS
     for (u64 i = 1; i < y; i++)
-        ret += N / i;
+        ret += (u64)(N / i);
     return ret * 2 - v * v;
 }
 
@@ -213,11 +217,14 @@ static void crible_mu(u64 borne)
 }
 
 /* M(y) par la relation M(y) = 1 - somme_{k >= 2} M(y / k), table en dessous de U. */
-static i64 *tampon;
+static _Thread_local i64 *tampon;
+static u64 taille_tampon;
 static i64 mertens(u64 y)
 {
     if (y <= U)
         return Mtab[y];
+    if (!tampon)
+        tampon = xmalloc(taille_tampon * sizeof(i64));
     u64 nk = y / U; /* y/k > U implique k <= nk */
     for (u64 k = nk; k >= 1; k--) {
         u64 v = y / k;
@@ -237,13 +244,17 @@ static i64 mertens(u64 y)
 }
 
 /* pi(x) mod 2 */
-static int parite_pi(u64 x)
+static int parite_pi(u128 x)
 {
     if (x < 2)
         return 0;
     double t0 = chrono(), t1;
     u64 rx = racine_j(x, 2);
     u64 D0 = (u64)(reglage * cbrt((double)x));
+    /* la table de M ne doit pas depasser table_max entrees (6 octets chacune) */
+    double dmin = (double)x / pow(table_max, 1.5);
+    if ((double)D0 < dmin)
+        D0 = (u64)dmin + 1;
     if (D0 < 1)
         D0 = 1;
     if (D0 > rx)
@@ -262,9 +273,10 @@ static int parite_pi(u64 x)
 
     /* petits d : somme mu(d) D(x/d^2) */
     u64 F = 0;
+#pragma omp parallel for schedule(dynamic, 16) reduction(+ : F)
     for (u64 d = 1; d <= D0; d++)
         if (mu[d])
-            F += (u64)(i64)mu[d] * D(x / (d * d));
+            F += (u64)(i64)mu[d] * D(x / ((u128)d * d));
     t1 = chrono();
     if (bavard)
         fprintf(stderr, "  d <= %-10llu (hyperboles)        %7.2f s\n",
@@ -272,21 +284,26 @@ static int parite_pi(u64 x)
     t0 = t1;
 
     /* grands d : somme_m tau(m) (M(sqrt(x/m)) - M(D0)) */
-    u64 mmax = x / ((D0 + 1) * (D0 + 1));
+    u64 mmax = (u64)(x / ((u128)(D0 + 1) * (D0 + 1)));
     if (mmax) {
         unsigned short *tau = xmalloc((mmax + 1) * sizeof *tau);
         memset(tau, 0, (mmax + 1) * sizeof *tau);
         for (u64 a = 1; a <= mmax; a++)
             for (u64 b = a; b <= mmax; b += a)
                 tau[b]++;
-        tampon = xmalloc((rx / U + 2) * sizeof(i64));
+        taille_tampon = rx / U + 2;
         i64 M0 = Mtab[D0];
-        for (u64 m = 1; m <= mmax; m++) {
-            u64 y = racine_j(x / m, 2);
-            F += (u64)tau[m] * (u64)(mertens(y) - M0);
+#pragma omp parallel reduction(+ : F)
+        {
+#pragma omp for schedule(dynamic, 64)
+            for (u64 m = 1; m <= mmax; m++) {
+                u64 y = racine_j(x / m, 2);
+                F += (u64)tau[m] * (u64)(mertens(y) - M0);
+            }
+            free(tampon);
+            tampon = NULL;
         }
         free(tau);
-        free(tampon);
     }
     t1 = chrono();
     if (bavard)
@@ -310,12 +327,15 @@ static int parite_pi(u64 x)
     return b;
 }
 
-static u64 lire(const char *s)
+static u128 lire(const char *s)
 {
     char *fin;
-    u64 a = strtoull(s, &fin, 10);
+    u128 a = 0;
+    for (fin = (char *)s; *fin >= '0' && *fin <= '9'; fin++)
+        a = a * 10 + (u128)(*fin - '0');
     if (*fin == '^') {
-        u64 e = strtoull(fin + 1, &fin, 10), v = 1;
+        u128 v = 1;
+        u64 e = strtoull(fin + 1, &fin, 10);
         while (e--)
             v *= a;
         a = v;
@@ -411,7 +431,11 @@ int main(int argc, char **argv)
     if (argc == 2 && !strcmp(argv[1], "test"))
         return tests();
     if (argc == 2) {
-        u64 x = lire(argv[1]);
+        u128 x = lire(argv[1]);
+        if (x >> 84) {
+            fprintf(stderr, "X trop grand (limite : environ 10^25)\n");
+            return 1;
+        }
         double t = chrono();
         int b = parite_pi(x);
         t = chrono() - t;
