@@ -8,8 +8,10 @@
  *   gcc -O2 -Wall -Wextra -fopenmp -o lmo lmo.c -lm     (plusieurs fils)
  *
  *   ./lmo [-v] [-a alpha] pi X    nombre de premiers <= X
- *   ./lmo test [N]                verifications (crible + pi(10^n), n <= N,
- *                                 N = 15 par defaut, 19 au plus)
+ *   ./lmo [-v] pk K               K-ieme nombre premier (K <= 2.10^17)
+ *   ./lmo test [N]                verifications (crible, pi(10^n) pour n <= N,
+ *                                 p_(10^n) pour n <= N - 2 ; N = 15 par
+ *                                 defaut, 19 au plus)
  *
  * X s'ecrit en entier (1000000) ou en puissance (10^15) ; X < 2^64.
  * -v affiche le detail des termes et des temps, -a regle y = alpha * x^(1/3).
@@ -45,6 +47,10 @@
  * le nombre de survivants <= n vaut alors un cumul plus le popcount d'un
  * bloc masque (cela remplace l'arbre de Fenwick ; rien n'est en log).
  * Le crible n'a besoin, a la hauteur n, que des premiers <= sqrt(x/n).
+ *
+ * p_K : une seule evaluation de pi, en x0 = R^-1(K) (R de Riemann, par
+ * Newton), puis un crible local de x0 jusqu'a p_K, long d'environ
+ * |pi(x0) - K| ln x0, avec les premiers jusqu'a sqrt(x0) produits au vol.
  *
  * Parallelisme facultatif (compiler avec -fopenmp, regler le nombre de fils
  * par OMP_NUM_THREADS) : les cribles de P2 et de S2 sont coupes en tranches
@@ -908,6 +914,234 @@ static u64 pi_lmo(u64 x)
 }
 
 /* ------------------------------------------------------------------ */
+/* k-ieme nombre premier                                               */
+
+#define K_MAX 200000000000000000ull /* p_K < 2^63 pour K <= 2.10^17 */
+
+static u64 fenetre_max = 1ull << 32; /* nombres par fenetre de crible local */
+static long double biais_x0 = 1.0L;  /* les tests faussent le point de depart */
+
+/* logarithme integral li(x), x > 1 : gamma + ln ln x + somme des
+   (ln x)^n / (n n!) */
+static long double li(long double x)
+{
+    long double l = logl(x), t = 1, s = 0;
+    for (int n = 1; n < 500; n++) {
+        t *= l / n;
+        s += t / n;
+        if (t / n < 1e-22L * s)
+            break;
+    }
+    return 0.57721566490153286061L + logl(l) + s;
+}
+
+/* debut du developpement de Riemann R(x) : bien plus pres de pi(x) que li(x) */
+static long double riemann(long double x)
+{
+    return li(x) - li(sqrtl(x)) / 2 - li(cbrtl(x)) / 3 - li(powl(x, 0.2L)) / 5 +
+           li(powl(x, 1 / 6.0L)) / 6;
+}
+
+/* Crible des nb impairs lo, lo + 2, ... (lo impair >= 3) : rend un tableau
+   de bits, bit j <-> lo + 2j, a 1 pour les premiers. Les petits premiers
+   (< 2^16) sont retires par segments de la fenetre ; les autres, jusqu'a la
+   racine du haut de la fenetre, sont produits par un crible segmente et
+   n'ont que quelques multiples chacun. */
+static u64 *crible_fenetre(u64 lo, u64 nb)
+{
+    u64 nm = (nb + 63) / 64, hi = lo + 2 * (nb - 1), r = isqrt64(hi);
+    u64 *w = xmalloc(nm * sizeof *w);
+    memset(w, 0xff, nm * sizeof *w);
+    if (nb & 63)
+        w[nm - 1] = (1ull << (nb & 63)) - 1;
+    /* premiers impairs < 2^16 */
+    enum { LIM = 65536 };
+    unsigned char *cr = xmalloc(LIM);
+    u32 *pp = xmalloc(6600 * sizeof *pp);
+    u64 np = 0;
+    memset(cr, 1, LIM);
+    for (u64 i = 3; i < LIM; i += 2)
+        if (cr[i]) {
+            pp[np++] = (u32)i;
+            for (u64 j = i * i; j < LIM; j += 2 * i)
+                cr[j] = 0;
+        }
+    free(cr);
+    /* 1. petits premiers, par segments de 2^21 bits (mots disjoints) */
+    const u64 SB = 1ull << 21;
+    u64 nseg = (nb + SB - 1) / SB;
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static)
+#endif
+    for (u64 s = 0; s < nseg; s++) {
+        u64 j0 = s * SB, j1 = min64(nb, j0 + SB);
+        u64 base = lo + 2 * j0, haut = lo + 2 * (j1 - 1);
+        for (u64 k = 0; k < np; k++) {
+            u64 p = pp[k], d = p * p;
+            if (d > haut)
+                break;
+            if (d < base) {
+                d = (base + p - 1) / p * p;
+                if (!(d & 1))
+                    d += p;
+            }
+            for (u64 j = j0 + (d - base) / 2; j < j1; j += p)
+                w[j >> 6] &= ~(1ull << (j & 63));
+        }
+    }
+    /* 2. premiers de [2^16, r], par blocs de 2^18 impairs */
+    if (r >= LIM) {
+        const u64 BB = 1ull << 18;
+        u64 nblk = ((r - (LIM + 1)) / 2 + BB) / BB;
+#ifdef _OPENMP
+#pragma omp parallel
+#endif
+        {
+            unsigned char *t = xmalloc(BB);
+#ifdef _OPENMP
+#pragma omp for schedule(dynamic, 4)
+#endif
+            for (u64 b = 0; b < nblk; b++) {
+                u64 s0 = LIM + 1 + 2 * BB * b; /* t[i] <-> s0 + 2i */
+                u64 n = min64(BB, (r - s0) / 2 + 1), fin = s0 + 2 * (n - 1);
+                memset(t, 1, n);
+                for (u64 k = 0; k < np; k++) {
+                    u64 q = pp[k], d = q * q;
+                    if (d > fin)
+                        break;
+                    if (d < s0) {
+                        d = (s0 + q - 1) / q * q;
+                        if (!(d & 1))
+                            d += q;
+                    }
+                    for (u64 i = (d - s0) / 2; i < n; i += q)
+                        t[i] = 0;
+                }
+                for (u64 i = 0; i < n; i++) {
+                    if (!t[i])
+                        continue;
+                    u64 p = s0 + 2 * i, d = p * p;
+                    if (d < lo) {
+                        d = (lo + p - 1) / p * p;
+                        if (!(d & 1))
+                            d += p;
+                    }
+                    if (d > hi)
+                        continue;
+                    for (u64 j = (d - lo) / 2; j < nb; j += p) {
+                        u64 m = ~(1ull << (j & 63));
+#ifdef _OPENMP
+#pragma omp atomic
+#endif
+                        w[j >> 6] &= m;
+                    }
+                }
+            }
+            free(t);
+        }
+    }
+    free(pp);
+    return w;
+}
+
+/* p_K : une evaluation exacte de pi en x0 ~ R^-1(K), puis un crible local
+   de x0 vers p_K. Le resultat est exact quel que soit x0 : seule la longueur
+   du trajet en depend. */
+static u64 kieme_premier(u64 K)
+{
+    static const unsigned char petits[] = {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41,
+                                           43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97};
+    if (K < 1 || K > K_MAX) {
+        fprintf(stderr, "K hors limites (1 <= K <= 2*10^17, soit p_K < 2^63)\n");
+        exit(2);
+    }
+    if (K <= sizeof petits)
+        return petits[K - 1];
+    double t0 = chrono();
+    /* x0 : Newton sur R(x) = K, R'(x) ~ 1 / ln x */
+    long double xr = (long double)K * logl((long double)K);
+    for (int n = 0; n < 100; n++) {
+        long double d = (riemann(xr) - (long double)K) * logl(xr);
+        xr -= d;
+        if (!(xr > 100))
+            xr = 100;
+        if (fabsl(d) < 0.25L)
+            break;
+    }
+    xr *= biais_x0;
+    if (!(xr > 100)) /* y compris si xr n'est pas un nombre */
+        xr = 100;
+    if (xr > 9.2e18L)
+        xr = 9.2e18L;
+    u64 x0 = (u64)xr;
+    u64 c = pi_lmo(x0);
+    double t1 = chrono();
+    double lnx = log((double)x0);
+    u64 res = 0, trajet = 0;
+    if (c < K) {
+        /* monter : le (K - c)-ieme premier > x0 */
+        u64 reste = K - c, lo = (x0 + 1) | 1;
+        while (!res) {
+            double W = (double)reste * lnx * 1.01 + 100000;
+            u64 nb = (u64)(W < (double)fenetre_max ? W : (double)fenetre_max) / 2;
+            if (nb < 64)
+                nb = 64;
+            u64 *w = crible_fenetre(lo, nb), nm = (nb + 63) / 64;
+            for (u64 i = 0; i < nm; i++) {
+                u64 v = w[i], pc = (u64)popc(v);
+                if (reste > pc) {
+                    reste -= pc;
+                    continue;
+                }
+                while (--reste)
+                    v &= v - 1;
+                res = lo + 2 * (64 * i + (u64)__builtin_ctzll(v));
+                break;
+            }
+            free(w);
+            lo += 2 * nb;
+            trajet += 2 * nb;
+        }
+    } else {
+        /* descendre : le (c - K + 1)-ieme premier <= x0 en venant du haut */
+        u64 reste = c - K + 1, top = x0 & 1 ? x0 : x0 - 1;
+        while (!res) {
+            if (top < 3) { /* impossible : p_K > 97 */
+                fprintf(stderr, "erreur interne (p_K)\n");
+                exit(1);
+            }
+            double W = (double)reste * lnx * 1.01 + 100000;
+            u64 nb = (u64)(W < (double)fenetre_max ? W : (double)fenetre_max) / 2;
+            if (nb < 64)
+                nb = 64;
+            nb = min64(nb, (top - 3) / 2 + 1);
+            u64 lo = top - 2 * (nb - 1);
+            u64 *w = crible_fenetre(lo, nb), nm = (nb + 63) / 64;
+            for (u64 i = nm; i-- > 0;) {
+                u64 v = w[i], pc = (u64)popc(v);
+                if (reste > pc) {
+                    reste -= pc;
+                    continue;
+                }
+                while (--reste)
+                    v &= ~(1ull << (63 - __builtin_clzll(v)));
+                res = lo + 2 * (64 * i + 63 - (u64)__builtin_clzll(v));
+                break;
+            }
+            free(w);
+            top = lo - 2;
+            trajet += 2 * nb;
+        }
+    }
+    if (bavard)
+        fprintf(stderr, "x0 = %llu  pi(x0) = %llu  ecart = %lld premiers\n"
+                        "pi(x0)        : %8.2f s\ncrible local  : %8.2f s  (%llu nombres)\n",
+                (unsigned long long)x0, (unsigned long long)c,
+                (long long)(K - c), t1 - t0, chrono() - t1, (unsigned long long)trajet);
+    return res;
+}
+
+/* ------------------------------------------------------------------ */
 /* tests                                                               */
 
 static int tests(int nmax)
@@ -983,12 +1217,39 @@ static int tests(int nmax)
     dec1 = d1;
     tranche_forcee = 0;
     alpha_force = af;
+
+    /* p_K contre le crible : tous les K <= 2000, puis un sur 97, en faussant
+       le point de depart et en limitant la fenetre du crible local */
+    static const long double biais[] = {1.0L, 0.7L, 1.4L, 1.0005L, 0.9995L};
+    static const u64 fens[] = {1ull << 32, 512, 4096};
+    u64 kk = 0, vusk = 0;
+    int okk = 1;
+    for (u64 v = 0; v <= N && kk < 100000; v++) {
+        if (!s[v])
+            continue;
+        kk++;
+        if (kk > 2000 && kk % 97)
+            continue;
+        biais_x0 = biais[vusk % 5];
+        fenetre_max = fens[(vusk / 5) % 3];
+        vusk++;
+        u64 r = kieme_premier(kk);
+        if (r != v) {
+            printf("ERREUR p_%llu = %llu, obtenu %llu\n", (unsigned long long)kk,
+                   (unsigned long long)v, (unsigned long long)r);
+            okk = 0;
+        }
+    }
+    biais_x0 = 1.0L;
+    fenetre_max = 1ull << 32;
     free(s);
     free(cum);
     printf("pi contre crible, %llu calculs pour x <= %llu : %s\n",
            (unsigned long long)vus, (unsigned long long)N, ok1 ? "OK" : "ERREUR");
+    printf("p_K contre crible, %llu valeurs de K <= %llu : %s\n",
+           (unsigned long long)vusk, (unsigned long long)kk, okk ? "OK" : "ERREUR");
     printf("fils d'execution : %d\n", NB_FILS);
-    ok &= ok1;
+    ok &= ok1 & okk;
 
     /* 2. valeurs publiees */
     static const u64 pi10[] = {0, 4, 25, 168, 1229, 9592, 78498, 664579,
@@ -1008,6 +1269,35 @@ static int tests(int nmax)
                v == pi10[n] ? "OK" : "ERREUR");
         fflush(stdout);
         ok &= v == pi10[n];
+    }
+    /* 3. p_(10^n) publies ; p_(10^n) coute a peu pres pi(10^(n+1,6)) */
+    static const u64 pk10[] = {2, 29, 541, 7919, 104729, 1299709, 15485863,
+                               179424673, 2038074743, 22801763489ull,
+                               252097800623ull, 2760727302517ull,
+                               29996224275833ull, 323780508946331ull,
+                               3475385758524527ull, 37124508045065437ull,
+                               394906913903735329ull, 4185296581467695669ull};
+    printf("\n  n   p_(10^n)             temps(s)\n");
+    u64 k = 1;
+    for (int n = 0; n <= nmax - 2 && n <= 17; n++) {
+        double t0 = chrono();
+        u64 v = kieme_premier(k);
+        t0 = chrono() - t0;
+        printf(" %2d   %-19llu %8.2f  %s\n", n, (unsigned long long)v, t0,
+               v == pk10[n] ? "OK" : "ERREUR");
+        fflush(stdout);
+        ok &= v == pk10[n];
+        k *= 10;
+    }
+
+    /* 4. coherence : pi(p_K) = K et pi(p_K - 1) = K - 1 */
+    static const u64 ks[] = {123456789012ull, 3141592653589ull, 100000000000037ull};
+    for (int i = 0; i < 3; i++) {
+        u64 p = kieme_premier(ks[i]);
+        int bon = pi_lmo(p) == ks[i] && pi_lmo(p - 1) == ks[i] - 1;
+        printf("K = %llu : p_K = %llu, pi(p_K) = K et pi(p_K - 1) = K - 1 : %s\n",
+               (unsigned long long)ks[i], (unsigned long long)p, bon ? "OK" : "ERREUR");
+        ok &= bon;
     }
     printf("\n%s\n", ok ? "TOUT EST CORRECT" : "DES ERREURS");
     return !ok;
@@ -1073,6 +1363,15 @@ int main(int argc, char **argv)
         fprintf(stderr, "temps : %.2f s\n", t);
         return 0;
     }
-    fprintf(stderr, "usage : %s [-v] [-a alpha] pi X | test [N]\n", prog);
+    if (argc == 3 && !strcmp(argv[1], "pk")) {
+        u64 k = lire(argv[2]);
+        double t = chrono();
+        u64 v = kieme_premier(k);
+        t = chrono() - t;
+        printf("%llu\n", (unsigned long long)v);
+        fprintf(stderr, "temps : %.2f s\n", t);
+        return 0;
+    }
+    fprintf(stderr, "usage : %s [-v] [-a alpha] pi X | pk K | test [N]\n", prog);
     return 2;
 }

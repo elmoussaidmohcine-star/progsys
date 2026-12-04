@@ -159,6 +159,18 @@ D'après l'agent, non refait par moi : π(2⁶⁴ − 1) = 425 656 284 035 217 7
 
 Limites : x < 2⁶⁴ ; au-dessus de 10¹⁴, hors puissances de 10, il n'existe pas de référence indépendante autre que nos propres programmes.
 
+### Le k-ième nombre premier
+
+`./lmo pk K` : une estimation de p_K par l'inverse de la fonction R de Riemann, un seul calcul exact de π, puis un crible local jusqu'au bon nombre premier.
+
+| K | p_K | temps (4 cœurs) |
+|---|---|---|
+| 10¹⁵ | 37 124 508 045 065 437 | 4,1 s |
+| 10¹⁶ | 394 906 913 903 735 329 | 16,5 s |
+| 10¹⁷ | 4 185 296 581 467 695 669 | 70 s |
+
+Ces trois valeurs coïncident avec les valeurs publiées (citées de mémoire). Mesures refaites par moi. Le test compare aussi 3 010 valeurs de K à un crible et vérifie π(p_K) = K sur trois grands K. Limite : K ≤ 2·10¹⁷.
+
 **Portée.** C'est de l'ingénierie : l'exposant 2/3 est connu depuis 1985. Les logiciels spécialisés font mieux. Mais le dépôt a maintenant un outil pratique pour π(x) et, par lui, pour le k-ième nombre premier.
 
 ---
@@ -187,9 +199,7 @@ Ce que je ne sais pas :
 
 **Option B — Parités par classe en C.** Confirmer l'exposant pour π(x; q, a) avec un programme équilibré.
 
-**Option C — k-ième nombre premier avec `lmo`.** Brancher `lmo` sur la recherche de p_k (rapport n°3) : p_k pour k jusqu'à 10¹⁷ environ.
-
-**Option D — Σ τ₃ sous √x.** Seule piste identifiée vers π(x) mod 3. Problème de recherche ouvert ; je n'ai pas d'idée d'attaque.
+**Option C — Σ τ₃ sous √x.** Seule piste identifiée vers π(x) mod 3. Problème de recherche ouvert ; je n'ai pas d'idée d'attaque.
 
 ---
 
@@ -208,5 +218,6 @@ Ce que je ne sais pas :
     cd rapports/c && make
     ./parite -v 10^22
     ./lmo pi 10^18
+    ./lmo pk 10^15
     ./parite trouver 10^12 2000000000000
     ./parite test
