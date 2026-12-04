@@ -79,6 +79,8 @@ def parite_pi(x):
     if x < 2:
         return 0
     rx = isqrt(x)
+    # Avec D0 ~ x^(2/7) et U ~ x^(2/5), le meme calcul coute x^(3/7) (rapport n°7, parite.c).
+    # Cette version garde le reglage simple du rapport n°5, en x^(4/9).
     D0 = max(1, min(rx, racine(x, 3)))           # seuil x^(1/3)
     U = max(D0, min(rx, int((x / D0) ** (2 / 3))))   # taille de la table, x^(4/9)
 

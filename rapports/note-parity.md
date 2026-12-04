@@ -10,6 +10,8 @@ Operations are arithmetic operations on integers of O(log x) bits. The exponent 
 
 All ingredients are known. The only thing claimed is the combination and the resulting exponent. Our literature search was short (section 9), so novelty is unconfirmed. If new, this is a minor improvement of a 2013 result.
 
+**Update, same day.** The 3/7 setting discussed in sections 5 and 6 has since been implemented in `rapports/c/parite.c` (D₀ = 0.6·x^(2/7), table up to 2·x^(2/5), τ sieved in blocks). On 4 cores, idle machine, single runs: 10^17 0.74 s, 10^18 1.94 s, 10^19 5.30 s, 10^20 14.7 s, 10^21 40.2 s. Successive ratios 2.6, 2.7, 2.8, 2.7; 10^(3/7) ≈ 2.68. This supersedes the wall-clock remark in point 2 of section 6, which was made with an untuned experimental copy. See `rapports/rapport-07.md`.
+
 **Warning.** Re-deriving the cost for this note showed that the balance argument of the original appendix is wrong, in the direction that 4/9 is true but not the optimum of this scheme: the same algorithm with other parameters appears to give 3/7. See sections 5 and 6. We have kept 4/9 as the headline because it is the only exponent backed by the program's default parameters and by the timing tables.
 
 ## 2. Ingredients and sources
