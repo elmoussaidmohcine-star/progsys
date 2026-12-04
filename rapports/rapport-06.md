@@ -1,4 +1,4 @@
-# Rapport n°6 — La parité de π(x) jusqu'à 10²³, et la limite de la méthode
+# Rapport n°6 — La parité de π(x) jusqu'à 10²⁴, et la limite de la méthode
 
 Date : 4 décembre 2026
 Objet : suite du rapport n°5. Le calcul de parité est poussé aussi loin que la machine le permet ; une erreur est trouvée et corrigée ; la limite théorique de la méthode est examinée.
@@ -7,7 +7,7 @@ Objet : suite du rapport n°5. Le calcul de parité est poussé aussi loin que l
 
 ## 1. Résultat
 
-**La parité de π(x) est calculée et vérifiée jusqu'à x = 10²³.**
+**La parité de π(x) est calculée et vérifiée jusqu'à x = 10²⁴.**
 
 | x | π(x) mod 2 calculé | valeur publiée de π(x) | temps (4 cœurs) |
 |---|---|---|---|
@@ -17,8 +17,9 @@ Objet : suite du rapport n°5. Le calcul de parité est poussé aussi loin que l
 | 10²¹ | 0 | 21 127 269 486 018 731 928 | 69 s |
 | 10²² | 0 | 201 467 286 689 315 906 290 | 275 s |
 | 10²³ | 1 | 1 925 320 391 606 803 968 923 | 944 s |
+| 10²⁴ | 0 | 18 435 599 767 349 200 867 866 | 5 035 s |
 
-Les six parités coïncident. S'y ajoutent 2⁶⁶, 2⁶⁷ et 2⁶⁸, également conformes.
+Les sept parités coïncident. Le temps de 10²⁴ est gonflé : la machine faisait d'autres calculs en même temps. S'y ajoutent 2⁶⁶, 2⁶⁷ et 2⁶⁸, également conformes.
 
 Les valeurs publiées sont citées de mémoire, d'après les tables usuelles de π(10ⁿ) et π(2ⁿ) ; je ne les ai pas relues à la source dans cette session.
 
@@ -140,7 +141,7 @@ La colonne de droite repose sur un article de deux mois que je n'ai pas vérifi�
 
 | limite | valeur | nature |
 |---|---|---|
-| parité de π(x), programme | x = 10²³ en 16 minutes | temps et mémoire de la machine |
+| parité de π(x), programme | x = 10²⁴ en 84 minutes | temps et mémoire de la machine |
 | parité de π(x), exposant programmé | 4/9 | — |
 | parité de π(x), exposant sur le papier | 3/7 | non programmé, non vérifié |
 | π(x) entier, programme | 10¹⁶ | mémoire |
