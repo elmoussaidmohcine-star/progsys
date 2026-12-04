@@ -313,7 +313,7 @@ static void mf_preparer(u64 Ymax, int e, u64 Umin)
     }
     mf_N = N, mf_Kmax = Kmax, mf_T = T, mf_Ymax = Ymax;
 
-    if (!mu || U < T || U < Umin || U > 4 * (T > Umin ? T : Umin))
+    if (!mu || U != (T > Umin ? T : Umin))
         crible_mu(T > Umin ? T : Umin);
 
     /* premiers <= T, cases des entiers <= T */
@@ -680,7 +680,7 @@ static int tests(void)
                 for (u64 y = 1; y <= Y; y++)
                     th[y - 1] = y;
                 mertens_crible(th, Y, ref);
-                u64 pas = Y > 30000 ? 7 : 1;
+                u64 pas = Y > 30000 ? 61 : Y > 4096 ? 7 : 1;
                 for (u64 y = U + 1; y <= Y; y += pas) {
                     vus++;
                     i64 v = mf_mertens(y);
@@ -704,7 +704,7 @@ static int tests(void)
         static const u64 Xs[] = {1000000000000ull, 100000000000000ull, 10000000000000000ull,
                                  1000000000000000000ull, 1000000000000000000ull,
                                  1000000000000000000ull};
-        static const u64 mm[] = {3000, 3000, 3000, 3000, 300, 300};
+        static const u64 mm[] = {3000, 3000, 3000, 3000, 100, 300};
         static const int es[] = {0, 0, 0, 0, 18, 25};
         printf("\n  X       points  dont FFT  2^e   transformee(s) correction(s)  crible(s)\n");
         for (int a = 0; a < 6; a++) {

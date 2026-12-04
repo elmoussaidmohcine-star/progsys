@@ -1,7 +1,8 @@
 /*
- * parite.c - parite de pi(x) en temps ~ x^(4/9), donc SOUS la racine de x.
+ * parite.c - parite de pi(x) en temps ~ x^(3/7), donc SOUS la racine de x.
  *
- *   ./parite [-v] [-a A] X     affiche pi(X) mod 2   (X entier, 10^18 ou 2^64 ; jusqu'a ~5.10^22)
+ *   ./parite [-v] [-a A] [-u B] [-t T] X   affiche pi(X) mod 2   (X entier, 10^18 ou 2^64)
+ *        -a, -u : constantes des seuils D0 et U ; -t : taille maximale de la table
  *   ./parite intervalle A B    parite du nombre de premiers dans [A, B]
  *   ./parite trouver A B       si ce nombre est impair, trouve un premier de [A, B]
  *                              par dichotomie, sans aucun test de primalite
@@ -16,12 +17,13 @@
  *
  *     F(x) = somme_d mu(d) * D(x / d^2),      D(y) = somme_{n <= y} tau(n).
  *
- * Decoupage au seuil D0 ~ x^(1/3) (rapport n°5) :
+ * Decoupage au seuil D0 ~ x^(2/7) (rapport n°7 ; le rapport n°5 prenait x^(1/3)) :
  *   - d <= D0 : D(x/d^2) par comptage des points entiers sous l'hyperbole,
- *               en (x/d^2)^(1/3) operations chacun ;
- *   - d >  D0 : on regroupe par m = n/d^2 <= x/D0^2 :
+ *               en (x/d^2)^(1/3) operations chacun ; total x^(1/3) D0^(1/3) = x^(3/7) ;
+ *   - d >  D0 : on regroupe par m = n/d^2 <= x/D0^2 = x^(3/7) :
  *               somme_m tau(m) * ( M(sqrt(x/m)) - M(D0) ),  M = fonction de Mertens,
- *               avec une table de M jusqu'a U ~ (x/D0)^(2/3).
+ *               avec une table de M jusqu'a U ~ x^(2/5) ; au-dela de la table
+ *               (m < x/U^2 seulement), M vient d'une recurrence.
  * Tout le calcul se fait modulo 2^64 ; seul le resultat modulo 4 sert.
  */
 #include <math.h>
@@ -37,7 +39,8 @@ typedef uint32_t u32;
 typedef unsigned __int128 u128;
 
 static int bavard = 0;
-static double reglage = 1.0; /* D0 = reglage * x^(1/3) */
+static double reglage = 0.6;   /* D0 = reglage * x^(2/7) */
+static double reglage_u = 2.0; /* U = reglage_u * x^(2/5), plafonne par table_max */
 static double table_max = 1.2e9;
 
 static double chrono(void)
@@ -253,16 +256,17 @@ static int parite_pi(u128 x)
         return 0;
     double t0 = chrono(), t1;
     u64 rx = racine_j(x, 2);
-    u64 D0 = (u64)(reglage * cbrt((double)x));
-    /* la table de M ne doit pas depasser table_max entrees (6 octets chacune) */
-    double dmin = (double)x / pow(table_max, 1.5);
-    if ((double)D0 < dmin)
-        D0 = (u64)dmin + 1;
+    /* D0 ~ x^(2/7) : autant d'hyperboles (cout x^(1/3) D0^(1/3)) que de valeurs de m (x/D0^2) */
+    u64 D0 = (u64)(reglage * pow((double)x, 2.0 / 7.0));
     if (D0 < 1)
         D0 = 1;
     if (D0 > rx)
         D0 = rx;
-    u64 borne = (u64)pow((double)x / D0, 2.0 / 3.0);
+    /* table de M jusqu'a U ~ x^(2/5) : le crible (U) equilibre les recurrences (x/U^(3/2)) */
+    double bd = reglage_u * pow((double)x, 0.4);
+    if (bd > table_max)
+        bd = table_max;
+    u64 borne = (u64)bd;
     if (borne < D0 && (double)D0 <= table_max)
         borne = D0; /* sinon mu(d) pour U < d <= D0 vient d'un crible par blocs */
     if (borne > rx)
@@ -336,24 +340,45 @@ static int parite_pi(u128 x)
     /* grands d : somme_m tau(m) (M(sqrt(x/m)) - M(D0)) */
     u64 mmax = (u64)(x / ((u128)(D0 + 1) * (D0 + 1)));
     if (mmax) {
-        unsigned short *tau = xmalloc((mmax + 1) * sizeof *tau);
-        memset(tau, 0, (mmax + 1) * sizeof *tau);
-        for (u64 a = 1; a <= mmax; a++)
-            for (u64 b = a; b <= mmax; b += a)
-                tau[b]++;
         taille_tampon = rx / U + 2;
         i64 M0 = mertens(D0);
+        free(tampon);
+        tampon = NULL;
+        const u64 B = 1u << 20;
+        i64 nblocs = (i64)(mmax / B + 1);
 #pragma omp parallel reduction(+ : F)
         {
-#pragma omp for schedule(dynamic, 64)
-            for (u64 m = 1; m <= mmax; m++) {
-                u64 y = racine_j(x / m, 2);
-                F += (u64)tau[m] * (u64)(mertens(y) - M0);
+            /* tau modulo 256 suffit : seul F modulo 4 sert */
+            unsigned char *tau = xmalloc(B);
+#pragma omp for schedule(dynamic, 1)
+            for (i64 bl = nblocs - 1; bl >= 0; bl--) {
+                u64 lo = (u64)bl * B, hi = lo + B - 1; /* m dans [lo, hi] */
+                if (hi > mmax)
+                    hi = mmax;
+                memset(tau, 0, B);
+                for (u64 a = 1; a * a <= hi; a++) {
+                    u64 k = (lo + a - 1) / a;
+                    if (k <= a) {
+                        if (a * a >= lo)
+                            tau[a * a - lo]++;
+                        k = a + 1;
+                    }
+                    for (u64 b = a * k; b <= hi; b += a)
+                        tau[b - lo] += 2;
+                }
+                for (u64 m = lo ? lo : 1; m <= hi; m++) {
+                    u64 y = (u64)sqrt((double)x / (double)m);
+                    while ((u128)y * y * m > x)
+                        y--;
+                    while ((u128)(y + 1) * (y + 1) * m <= x)
+                        y++;
+                    F += (u64)tau[m - lo] * (u64)(mertens(y) - M0);
+                }
             }
+            free(tau);
             free(tampon);
             tampon = NULL;
         }
-        free(tau);
     }
     t1 = chrono();
     if (bavard)
@@ -441,7 +466,7 @@ static int tests(void)
         }
     }
     free(c);
-    reglage = 1.0;
+    reglage = 0.6;
     table_max = 1.2e9;
     printf("parite contre crible, %llu calculs pour x <= %llu : %s\n",
            (unsigned long long)vus, (unsigned long long)M, ok2 ? "OK" : "ERREUR");
@@ -482,6 +507,12 @@ int main(int argc, char **argv)
             argv++, argc--;
         } else if (!strcmp(argv[1], "-a") && argc >= 3) {
             reglage = atof(argv[2]);
+            argv += 2, argc -= 2;
+        } else if (!strcmp(argv[1], "-u") && argc >= 3) {
+            reglage_u = atof(argv[2]);
+            argv += 2, argc -= 2;
+        } else if (!strcmp(argv[1], "-t") && argc >= 3) {
+            table_max = atof(argv[2]);
             argv += 2, argc -= 2;
         } else
             break;
