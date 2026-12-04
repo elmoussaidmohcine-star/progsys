@@ -345,14 +345,22 @@ static int parite_pi(u128 x)
         free(tampon);
         tampon = NULL;
         const u64 B = 1u << 20;
-        i64 nblocs = (i64)(mmax / B + 1);
+        /* les m < 2^20 (recurrences de Mertens couteuses) par tranches de 256, le reste par blocs de B */
+        const i64 petits = (i64)(B / 256);
+        i64 nblocs = mmax < B ? (i64)(mmax / 256 + 1) : (i64)(mmax / B) + petits;
 #pragma omp parallel reduction(+ : F)
         {
             /* tau modulo 256 suffit : seul F modulo 4 sert */
             unsigned char *tau = xmalloc(B);
 #pragma omp for schedule(dynamic, 1)
             for (i64 bl = nblocs - 1; bl >= 0; bl--) {
-                u64 lo = (u64)bl * B, hi = lo + B - 1; /* m dans [lo, hi] */
+                u64 lo, hi; /* m dans [lo, hi] */
+                if (bl < petits)
+                    lo = (u64)bl * 256, hi = lo + 255;
+                else
+                    lo = (u64)(bl - petits + 1) * B, hi = lo + B - 1;
+                if (lo > mmax)
+                    continue;
                 if (hi > mmax)
                     hi = mmax;
                 memset(tau, 0, B);
