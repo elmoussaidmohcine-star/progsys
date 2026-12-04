@@ -1,5 +1,7 @@
 # Rapport n°6 — La parité de π(x) jusqu'à 10²⁴, et la limite de la méthode
 
+> **Avertissement (4 décembre 2026).** Les sections 4 et 4 bis sont remplacées par `rapport-07.md` : l'exposant 3/7 est atteint avec la table seule, et les temps ont changé. Voir aussi `rapport-09.md`, section 7.
+
 Date : 4 décembre 2026
 Objet : suite du rapport n°5. Le calcul de parité est poussé aussi loin que la machine le permet ; une erreur est trouvée et corrigée ; la limite théorique de la méthode est examinée.
 

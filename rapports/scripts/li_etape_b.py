@@ -18,7 +18,7 @@
 #   - condition de courbure |alpha_5| <= A5MAX au lieu de 2^20 N a K^10 <= B^9 ;
 #   - plafond de longueur K <= KMAX (8 : au-dela la table ne tient pas en memoire) ;
 #   - un seul jeu de tables pour toutes les couronnes (union des residus q4 demandes).
-# Usage : python3 li_etape_b.py          (autotest, environ 1 minute)
+# Usage : python3 li_etape_b.py          (autotest, environ 1 minute 20)
 #         python3 li_etape_b.py N [H]
 import math
 import sys
@@ -314,11 +314,13 @@ def autotest():
          "ecart max %.1e" % pire)
 
     # 3. D(N) exact par blocs, plusieurs N, K <= 8
+    garde = {}
     print("    D(N) par blocs et table (lissage gaussien, degre %d, |alpha_5| <= %.2f, K <= 8)" % (DEGRE, A5MAX))
     for N, H in ((10 ** 8 + 7, 300), (10 ** 9 + 9, 800), (10 ** 10 + 19, 1500), (10 ** 11 + 3, 4000),
                  (10 ** 12 + 39, 12000)):
         t1 = time.time()
         val, ecart, dec = D_li_blocs(N, H, lis, controle=200)
+        garde[N] = dec
         ref = D_enveloppe(N)
         note(bilan, "N = %d, H = %d : D(N) exact par blocs" % (N, H), val == ref and abs(ecart) < 0.1,
              "ecart %+.1e ; pire bloc %.1e ; %.1f s" % (ecart, dec["pire"], time.time() - t1))
@@ -352,13 +354,48 @@ def autotest():
     N, H = 10 ** 11 + 3, 4000
     M, _ = lis.coupure(N, H, 1e-3)
     mod = compte(N, M, decoupe(N, M, kmax=3))
-    _, _, dec = D_li_blocs(N, H, lis)
+    dec = garde[N]
     ok = all(mod["nq4"][K] >= dec["nq4"][K] for K in dec["nq4"]) and mod["nblocs"] == dec["nblocs"]
     note(bilan, "decompte modele (li_compte.py) coherent avec le decompte reel", ok,
          "residus q4 modele %s, reel %s" % (mod["nq4"], dec["nq4"]))
 
+    # 5 bis. valeurs de N au hasard
+    import random
+    random.seed(4122026)
+    faux, pire = 0, 0.0
+    for _ in range(10):
+        N = random.randrange(10 ** 7, 10 ** 10)
+        H = int(0.6 * N ** (1 / 3))
+        val, ecart, dec = D_li_blocs(N, H, lis)
+        faux += val != D_enveloppe(N)
+        pire = max(pire, abs(ecart))
+    note(bilan, "10 valeurs de N au hasard entre 10^7 et 10^10, H = 0,6 N^(1/3) : exact par blocs", faux == 0
+         and pire < 0.1, "%d fausses, pire ecart %.1e" % (faux, pire))
+
+    # 5 ter. au H et au plafond qui minimisent le cout accelere (modele article, K <= 8) : calcul reel
+    from li_compte import optimum, pente
+    print("    Calcul reel au meilleur reglage du modele article (K <= 8), lissage gaussien")
+    print("        %8s %9s %9s %7s %10s %10s %10s %8s" % ("N", "H", "M", "kappa", "dual acc.", "total acc.",
+                                                        "direct opt.", "rapport"))
+    Ns, acc, dire, ok = [], [], [], True
+    for e in (8, 10, 12, 14, 16):
+        N = 10 ** e + 39
+        b = optimum(N, 150.0, kmax=3, kappas=[4.0, 64.0, 256.0, 4096.0])
+        H = int(b["H"])
+        val, ecart, dec = D_li_blocs(N, H, lis, kappa=b["kappa"], degre=28)
+        ok &= val == D_enveloppe(N) and abs(ecart) < 0.1
+        tot = dec["fenetre"] + dec["total"]
+        print("        10^%-5d %9d %9d %7.3g %10d %10d %10d %8.2f" % (e, H, dec["M"], b["kappa"], dec["total"], tot,
+                                                                   b["direct"], tot / b["direct"]))
+        Ns.append(N), acc.append(tot), dire.append(b["direct"])
+    pa, pd = pente(Ns, acc), pente(Ns, dire)
+    note(bilan, "ces 5 calculs (10^8 a 10^16) sont exacts", ok)
+    note(bilan, "cout accelere reel >= cout direct optimal pour ces 5 valeurs",
+         all(x >= y for x, y in zip(acc, dire)), "pentes mesurees : accelere %.4f, direct %.4f (1/3 = 0.3333,"
+         " 9/28 = 0.3214)" % (pa, pd))
+
     # 6. blocs longs isoles (K = 64 a 1024), cle calculee directement : la courbure est necessaire
-    N, H = 10 ** 16 + 61, 3 * 10 ** 6
+    N, H = 10 ** 16 + 61, 2 * 10 ** 5
     pires = {}
     for K, degre in ((64, 28), (256, 28), (1024, 28)):
         noeuds = noeuds_tcheb(degre)
@@ -368,7 +405,9 @@ def autotest():
             aa, BB = np.array([a1], dtype=np.int64), np.array([B1], dtype=np.int64)
             cles, frac, queue = cles_et_restes(N, aa, BB, K)
             kk = np.arange(K)
-            ph = sum(int(cles[j][0]) * kk ** (j + 1) * K ** (3 - j) for j in range(4)) % K ** 4
+            q = [int(c[0]) for c in cles]
+            ph = np.array([sum(q[j] * x ** (j + 1) * K ** (3 - j) for j in range(4)) % K ** 4
+                           for x in range(K)], dtype=np.float64)  # entiers Python : pas de debordement
             lam = Lg.T @ np.exp(2j * math.pi * ph / K ** 4)       # la ligne de table de cette cle
             t = noeuds
             V = np.zeros(len(t))
@@ -381,7 +420,8 @@ def autotest():
         pires[K] = p
     a5 = [7 / 128 * math.sqrt(N * 333 * K ** 10 / 81234 ** 9) for K in (64, 256, 1024)]
     note(bilan, "blocs isoles K = 64 et 256 (|alpha_5| <= %.2f) : table = somme directe" % a5[1],
-         pires[64] < 1e-8 and pires[256] < 1e-8, "erreurs relatives %.1e, %.1e" % (pires[64], pires[256]))
+         pires[64] < 1e-6 and pires[256] < 1e-6, "erreurs relatives %.1e, %.1e (limite : phase en flottants 80 bits)"
+         % (pires[64], pires[256]))
     note(bilan, "bloc K = 1024 (|alpha_5| ~ %.0f, courbure violee) : la reconstruction echoue" % a5[2],
          pires[1024] > 1e-3, "erreur relative %.1e" % pires[1024])
 

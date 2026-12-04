@@ -1,5 +1,7 @@
 # Rapport n°3 — Chemin choisi : compter, pas lire le spectre
 
+> **Avertissement (4 décembre 2026).** Le programme `premiers.c` décrit ici est dépassé par `lmo.c` (`rapport-07.md`, section 6 bis).
+
 Date : 3 décembre 2026
 Objet : choix du chemin après lecture des rapports n°1 et n°2, et premier résultat sur ce chemin.
 

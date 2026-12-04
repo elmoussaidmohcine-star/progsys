@@ -1,5 +1,7 @@
 # Recherche — Peut-on obtenir plus d'un bit de π(x) sous √x ?
 
+> **Avertissement (4 décembre 2026).** Trois lignes sont corrigées par des travaux ultérieurs : 23/42 (section 4) est optimiste, 9/19 (section 3) devient 7/15, et à 10²⁰ le degré 14 suffit au lieu des modules premiers jusqu'à 31 (section 6). Voir `rapport-09.md`, section 7.1.
+
 Date : 4 décembre 2026
 Objet : π(x) modulo 3, 4, 8, 5… en temps x^c avec c < 1/2, par des identités du type de celle de `parite.c`.
 

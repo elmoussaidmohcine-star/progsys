@@ -1,5 +1,7 @@
 # Rapport n°5 — Sous √x : un bit de π(x), pas π(x)
 
+> **Avertissement (4 décembre 2026).** L'exposant 4/9 annoncé ici est remplacé par 3/7 : le décompte de l'annexe surestimait un des deux côtés. Voir `rapport-07.md`, section 2, et `rapport-09.md`, section 7.
+
 Date : 3 décembre 2026
 Objet : option 2 du rapport n°4 (p_k par la méthode en √N), puis recherche sous √x.
 

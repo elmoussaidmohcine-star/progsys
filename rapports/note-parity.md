@@ -1,5 +1,7 @@
 # Parity of π(x) in O(x^(4/9+ε)): a claim to be checked
 
+> **Notice (4 December 2026).** The headline exponent 4/9 is superseded by 3/7, implemented and measured: see the update paragraph below, `rapport-07.md` and `rapport-09.md`. This note has not yet been rewritten around 3/7.
+
 Date: 4 December 2026. Status: unreviewed working note. Source material: `rapports/rapport-05.md`, `rapports/rapport-06.md` (in French), program `rapports/c/parite.c`, short version `rapports/scripts/parite.py`.
 
 ## 1. Statement
