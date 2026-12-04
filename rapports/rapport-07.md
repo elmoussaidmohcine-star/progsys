@@ -210,7 +210,7 @@ Ce que je ne sais pas :
 
 **Option A — Faire relire.** La note `rapports/note-parity.md` (en anglais, trois pages) est prête pour un spécialiste. Elle pose quatre questions précises. C'est la suite que je recommande.
 
-**Option C — Σ τ₃ sous √x.** Seule piste identifiée vers π(x) mod 3. Problème de recherche ouvert ; je n'ai pas d'idée d'attaque.
+**Option B — Σ τ₃ sous √x.** Seule piste identifiée vers π(x) mod 3. Problème de recherche ouvert ; je n'ai pas d'idée d'attaque.
 
 ---
 
