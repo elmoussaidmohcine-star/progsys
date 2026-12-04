@@ -10,7 +10,7 @@ racine: racine.c
 	$(CC) $(CFLAGS) -o $@ $< -lm
 
 lmo: lmo.c
-	$(CC) $(CFLAGS) -o $@ $< -lm
+	$(CC) $(CFLAGS) -fopenmp -o $@ $< -lm
 
 parite: parite.c
 	$(CC) $(CFLAGS) -fopenmp -o $@ $< -lm
