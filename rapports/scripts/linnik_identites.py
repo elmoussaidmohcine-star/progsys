@@ -145,6 +145,51 @@ for K in (Kmax, Kmax + 2):
 bon = all(1 + sum((-1) ** k * t[k - 1][x] for k in range(1, Kmax + 1)) == M[x] for x in range(1, N + 1))
 ligne(bon, "1d meme polynome en z = -1 : 1 + somme (-1)^k t_k(x) = M(x), tous les x <= %d" % N)
 
+# --- 1e : identites de Heath-Brown et de Vaughan (section 5.2), en flottants, n <= NH
+from math import log
+NH = 2000
+
+
+def conv(f, g):
+    h = [0.0] * (NH + 1)
+    for d in range(1, NH + 1):
+        if f[d]:
+            fd = f[d]
+            for m in range(d, NH + 1, d):
+                h[m] += fd * g[m // d]
+    return h
+
+
+Lam = [0.0] * (NH + 1)
+for n in range(2, NH + 1):
+    if ppuiss[n]:
+        Lam[n] = log(ppf[n])
+un = [0.0] + [1.0] * NH
+lg = [0.0] + [log(n) for n in range(1, NH + 1)]
+for K, z in ((1, NH), (2, 45), (3, 13), (4, 7), (11, 1)):
+    muz = [0.0] + [float(mu[n]) if n <= z else 0.0 for n in range(1, NH + 1)]
+    tot = [0.0] * (NH + 1)
+    mj = [0.0, 1.0] + [0.0] * (NH - 1)             # mu_z^(*j)
+    uj = None                                      # 1^(*(j-1)) * log
+    for j in range(1, K + 1):
+        mj = conv(mj, muz)
+        uj = lg if j == 1 else conv(uj, un)
+        terme = conv(mj, uj)
+        c = (-1) ** (j - 1) * comb(K, j)
+        tot = [a + c * b for a, b in zip(tot, terme)]
+    borne = min(NH, (z + 1) ** K - 1)
+    bon = max(abs(tot[n] - Lam[n]) for n in range(1, borne + 1)) < 1e-6
+    ligne(bon, "1e Heath-Brown K = %2d, z = %4d : Lambda retrouvee pour tout n <= %d%s"
+          % (K, z, borne, " (z = 1 : c'est Linnik, forme binomiale)" if z == 1 else ""))
+U, V = 12, 20
+LU = [v if n <= U else 0.0 for n, v in enumerate(Lam)]
+LgU = [v if n > U else 0.0 for n, v in enumerate(Lam)]
+mV = [0.0] + [float(mu[n]) if n <= V else 0.0 for n in range(1, NH + 1)]
+mgV = [0.0] + [float(mu[n]) if n > V else 0.0 for n in range(1, NH + 1)]
+t2_, t3_, t4_ = conv(mV, lg), conv(conv(mV, LU), un), conv(conv(mgV, LgU), un)
+bon = max(abs(LU[n] + t2_[n] - t3_[n] + t4_[n] - Lam[n]) for n in range(1, NH + 1)) < 1e-6
+ligne(bon, "1e Vaughan U = %d, V = %d : Lambda = L<=U + mu<=V*ln - mu<=V*L<=U*1 + mu>V*L>U*1, tout n <= %d" % (U, V, NH))
+
 # --- 2a : Linnik premiers entre eux. u_k(x) = somme_n S(omega(n), k), S = Stirling 2e espece
 J = max(omega)
 S = [[0] * (J + 2) for _ in range(J + 2)]
