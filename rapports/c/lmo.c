@@ -1,0 +1,891 @@
+/*
+ * lmo.c - comptage exact de pi(x) par la methode combinatoire de
+ *         Meissel-Lehmer, variante Lagarias-Miller-Odlyzko avec les
+ *         raffinements de Deleglise-Rivat (feuilles triviales, faciles,
+ *         groupees) : temps ~ x^(2/3), memoire ~ x^(1/3).
+ *
+ *   ./lmo [-v] [-a alpha] pi X    nombre de premiers <= X
+ *   ./lmo test [N]                verifications (crible + pi(10^n), n <= N,
+ *                                 N = 15 par defaut, 19 au plus)
+ *
+ * X s'ecrit en entier (1000000) ou en puissance (10^15) ; X < 2^64.
+ * -v affiche le detail des termes et des temps, -a regle y = alpha * x^(1/3).
+ *
+ * Principe. Soit y = alpha * x^(1/3) (x^(1/3) <= y <= x^(1/2)), a = pi(y),
+ * z = x / y, et phi(n, b) le nombre d'entiers de [1, n] sans facteur parmi
+ * les b premiers nombres premiers p_1..p_b. Alors
+ *
+ *      pi(x) = phi(x, a) + a - 1 - P2(x, y)
+ *
+ *   P2(x, y) = somme, pour y < p <= sqrt(x), de pi(x/p) - pi(p) + 1
+ *              (crible segmente de [0, z], un seul passage) ;
+ *
+ *   phi(x, a) = S1 + S2, en deroulant phi(n, b) = phi(n, b-1) - phi(n/p_b, b-1)
+ *   et en arretant la recursion aux noeuds (m, b), m sans carre <= y, de plus
+ *   petit facteur > p_b :
+ *     S1 = somme des mu(m) phi(x/m, c) pour m <= y, ppf(m) > p_c ; phi(., c)
+ *          se lit dans une table periodique (c <= 6) ;
+ *     S2 = somme des -mu(m) phi(x/(m p_b), b-1) pour c < b < a, m <= y,
+ *          m p_b > y, ppf(m) > p_b : les << feuilles speciales >>.
+ *
+ * Les feuilles speciales sont traitees ainsi :
+ *   (A) p_b^2 < y : m quelconque ; phi(n, b-1) est lu dans un crible segmente
+ *       de [0, z] dont on a retire les multiples de p_1..p_(b-1) ;
+ *   (B) p_b^2 >= y : m est un premier p_l, l > b, et avec n = x/(p_b p_l) :
+ *       - n < p_b          : phi = 1 (triviales, comptees en bloc) ;
+ *       - n < y (<= p_b^2) : phi = pi(n) - b + 2 (faciles, table de pi(.)
+ *         jusqu'a y ; les l consecutifs de meme pi(n) sont groupes) ;
+ *       - sinon            : lues dans le crible, comme en (A).
+ * Le crible ne garde que les impairs, un bit par nombre, par segments de
+ * 32 Ko. Des compteurs par blocs de 512 bits sont tenus a jour pendant le
+ * criblage ; avant les feuilles d'un b, on en fait les sommes cumulees, et
+ * le nombre de survivants <= n vaut alors un cumul plus le popcount d'un
+ * bloc masque (cela remplace l'arbre de Fenwick ; rien n'est en log).
+ * Le crible n'a besoin, a la hauteur n, que des premiers <= sqrt(x/n).
+ *
+ * Un seul fil d'execution. Memoire : environ 5 octets par entier <= y
+ * (20 Mo pour 10^15, 150 Mo pour 10^18, 500 Mo pour 10^19).
+ */
+#if defined(__x86_64__) || defined(__i386__)
+#pragma GCC target("popcnt")
+#endif
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+typedef uint64_t u64;
+typedef int64_t i64;
+typedef uint32_t u32;
+typedef uint16_t u16;
+typedef __int128 i128;
+typedef unsigned __int128 u128;
+
+/* ------------------------------------------------------------------ */
+/* reglages                                                            */
+
+static double alpha_force = 0;      /* option -a ; 0 = choix automatique */
+static int bavard = 0;              /* option -v */
+static u64 taille_segment = 1 << 19; /* nombres par segment (multiple de 128) */
+static int dec1 = 3;                /* blocs de compteurs : 2^dec1 mots de 64 bits */
+
+#define CMAX 6     /* phi(., c) tabule pour c <= CMAX */
+#define PLAF 32767 /* plafond de l'indice du plus petit facteur dans fm[] */
+
+/* ------------------------------------------------------------------ */
+/* utilitaires                                                         */
+
+static double chrono(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec + ts.tv_nsec * 1e-9;
+}
+
+static void *xmalloc(size_t n)
+{
+    void *p = malloc(n ? n : 1);
+    if (!p) {
+        fprintf(stderr, "memoire insuffisante (%zu octets)\n", n);
+        exit(1);
+    }
+    return p;
+}
+
+static inline int popc(u64 v)
+{
+    return __builtin_popcountll(v);
+}
+
+static u64 isqrt64(u64 n)
+{
+    u64 r = (u64)sqrtl((long double)n);
+    while ((u128)r * r > n)
+        r--;
+    while ((u128)(r + 1) * (r + 1) <= n)
+        r++;
+    return r;
+}
+
+static u64 icbrt64(u64 n)
+{
+    u64 r = (u64)cbrtl((long double)n);
+    while ((u128)r * r * r > n)
+        r--;
+    while ((u128)(r + 1) * (r + 1) * (r + 1) <= n)
+        r++;
+    return r;
+}
+
+/* Division entiere a / d (d < 2^32). Pour a < 2^52 le quotient flottant
+   arrondi puis tronque est exact (l'ecart a l'entier superieur vaut au
+   moins 1/d, plus que la demi-precision) et bien plus rapide que la
+   division entiere 64 bits ; da doit valoir (double)a. */
+#define LIM_DIV (1ull << 52)
+static inline u64 quotient(u64 a, double da, u64 d)
+{
+    if (a < LIM_DIV)
+        return (u64)(i64)(da / (double)(i64)d);
+    return a / d;
+}
+
+static u64 min64(u64 a, u64 b)
+{
+    return a < b ? a : b;
+}
+
+static u64 max64(u64 a, u64 b)
+{
+    return a > b ? a : b;
+}
+
+/* ------------------------------------------------------------------ */
+/* tables dependant de y                                               */
+
+static u32 *prem;  /* prem[1..a] premiers <= y ; prem[0] = 0 ; prem[a+1] = y+1 */
+static u64 na;     /* a = pi(y) */
+static u16 *fm;    /* fm[m] = 0 si m a un facteur carre, sinon
+                      2 * min(indice de ppf(m), PLAF) + (1 si mu(m) = -1) */
+static u64 *pibit; /* table de pi : par tranche de 128 nombres, un mot de bits */
+static u64 *picum; /* (impairs ; le bit de 1 tient lieu de 2) et un cumul */
+static u64 masque_pi[128];
+
+static inline u64 PI(u64 v) /* pi(v) pour v <= y */
+{
+    if (v < 2)
+        return 0;
+    return picum[v >> 7] + popc(pibit[v >> 7] & masque_pi[v & 127]);
+}
+
+static void construire_tables(u64 y)
+{
+    /* crible des impairs jusqu'a y */
+    u64 nb = y / 2 + 1; /* indice i <-> 2i+1 */
+    unsigned char *cr = xmalloc(nb);
+    memset(cr, 1, nb);
+    cr[0] = 0;
+    for (u64 i = 1; (2 * i + 1) * (2 * i + 1) <= y; i++)
+        if (cr[i])
+            for (u64 j = 2 * i * (i + 1); j < nb; j += 2 * i + 1)
+                cr[j] = 0;
+    u64 n = y >= 2;
+    for (u64 i = 1; i < nb; i++)
+        if (cr[i] && 2 * i + 1 <= y)
+            n++;
+    na = n;
+    prem = xmalloc((n + 2) * sizeof *prem);
+    prem[0] = 0;
+    n = 0;
+    if (y >= 2)
+        prem[++n] = 2;
+    for (u64 i = 1; i < nb; i++)
+        if (cr[i] && 2 * i + 1 <= y)
+            prem[++n] = (u32)(2 * i + 1);
+    prem[na + 1] = (u32)(y + 1);
+
+    /* table de pi */
+    u64 nt = (y >> 7) + 1;
+    pibit = xmalloc(nt * sizeof *pibit);
+    picum = xmalloc(nt * sizeof *picum);
+    memset(pibit, 0, nt * sizeof *pibit);
+    pibit[0] = 1; /* le bit du nombre 1 represente le premier 2 */
+    for (u64 i = 1; i < nb; i++)
+        if (cr[i] && 2 * i + 1 <= y)
+            pibit[i >> 6] |= 1ull << (i & 63);
+    u64 cum = 0;
+    for (u64 t = 0; t < nt; t++) {
+        picum[t] = cum;
+        cum += popc(pibit[t]);
+    }
+    for (int r = 0; r < 128; r++) {
+        int k = (r + 1) >> 1; /* nombre d'impairs <= r dans la tranche */
+        masque_pi[r] = k == 64 ? ~0ull : (1ull << k) - 1;
+    }
+    free(cr);
+
+    /* mu et plus petit facteur */
+    fm = xmalloc((y + 1) * sizeof *fm);
+    for (u64 m = 0; m <= y; m++)
+        fm[m] = PLAF << 1;
+    fm[0] = 0;
+    for (u64 i = 1; i <= na; i++) {
+        u64 p = prem[i];
+        u16 idx = (u16)(i < PLAF ? i : PLAF);
+        for (u64 m = p; m <= y; m += p) {
+            u16 v = fm[m];
+            if (v) {
+                if ((v >> 1) == PLAF)
+                    v = (u16)((idx << 1) | (v & 1));
+                fm[m] = v ^ 1;
+            }
+        }
+        if (p * p <= y)
+            for (u64 m = p * p; m <= y; m += p * p)
+                fm[m] = 0;
+    }
+}
+
+static void liberer_tables(void)
+{
+    free(prem);
+    free(fm);
+    free(pibit);
+    free(picum);
+}
+
+/* ------------------------------------------------------------------ */
+/* tables dependant de c : phi(., c) et motif de pre-criblage          */
+
+static u16 *phi_tab[CMAX + 1]; /* phi_tab[c][r] = phi(r, c), r < P_c */
+static u64 phi_per[CMAX + 1];  /* P_c = p_1 ... p_c */
+static u64 phi_tot[CMAX + 1];  /* phi(P_c, c) */
+static u64 *motif[CMAX + 1];   /* crible des impairs par p_2..p_c : periode */
+static u64 motif_n[CMAX + 1];  /* de motif_n[c] mots de 64 bits */
+
+static void construire_c(int c)
+{
+    static const int pp[CMAX + 1] = {0, 2, 3, 5, 7, 11, 13};
+    if (phi_tab[c])
+        return;
+    u64 P = 1, Q = 1;
+    for (int i = 1; i <= c; i++) {
+        P *= pp[i];
+        if (i > 1)
+            Q *= pp[i];
+    }
+    unsigned char *co = xmalloc(P);
+    memset(co, 1, P);
+    for (int i = 1; i <= c; i++)
+        for (u64 j = 0; j < P; j += pp[i])
+            co[j] = 0;
+    u16 *t = xmalloc(P * sizeof *t);
+    u64 s = 0;
+    for (u64 r = 0; r < P; r++) {
+        s += co[r];
+        t[r] = (u16)s;
+    }
+    free(co);
+    phi_tab[c] = t;
+    phi_per[c] = P;
+    phi_tot[c] = s;
+    /* motif : bit i <-> nombre 2i+1, de periode Q bits donc Q mots */
+    u64 *mo = xmalloc(Q * sizeof *mo);
+    memset(mo, 0xff, Q * sizeof *mo);
+    for (int i = 2; i <= c; i++)
+        for (u64 j = (pp[i] - 1) / 2; j < 64 * Q; j += pp[i])
+            mo[j >> 6] &= ~(1ull << (j & 63));
+    motif[c] = mo;
+    motif_n[c] = Q;
+}
+
+/* remplit le segment commencant a bas (multiple de 128) avec le motif */
+static void poser_motif(u64 *w, u64 nmots, u64 bas, int c)
+{
+    u64 Q = motif_n[c], k = (bas >> 7) % Q, fait = 0;
+    while (fait < nmots) {
+        u64 n = min64(nmots - fait, Q - k);
+        memcpy(w + fait, motif[c] + k, n * sizeof *w);
+        fait += n;
+        k = 0;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* P2(x, y) : nombre d'entiers <= x produits de deux premiers > y      */
+
+/* premiers impairs de ]A, B] (A >= 2) : tampon t, t[j] <-> f0 + 2j ;
+   rend le nombre de cases et f0. */
+static u64 crible_intervalle(u64 A, u64 B, unsigned char **tamp, u64 *cap, u64 *pf0)
+{
+    u64 f0 = (A + 1) | 1;
+    *pf0 = f0;
+    if (B < f0)
+        return 0;
+    u64 n = (B - f0) / 2 + 1;
+    if (n > *cap) {
+        free(*tamp);
+        *cap = n + n / 2 + 64;
+        *tamp = xmalloc(*cap);
+    }
+    unsigned char *t = *tamp;
+    memset(t, 1, n);
+    for (u64 i = 2; i <= na; i++) {
+        u64 p = prem[i];
+        if (p * p > B)
+            break;
+        u64 d = (f0 + p - 1) / p * p;
+        if (d < p * p)
+            d = p * p;
+        if (!(d & 1))
+            d += p;
+        for (u64 j = (d - f0) / 2; j < n; j += p)
+            t[j] = 0;
+    }
+    return n;
+}
+
+static i128 calcul_P2(u64 x, u64 y, u64 z, int c)
+{
+    u64 rx = isqrt64(x);
+    if (y >= rx)
+        return 0;
+    u64 S = taille_segment, nbits = S / 2, nmots = S / 128;
+    u64 *w = xmalloc((nmots + 1) * sizeof *w);
+    w[nmots] = 0;
+    u64 bas = y / S * S;
+    /* cpt = pi(bas - 1) ; depuis 0, le crible garde 1 et perd p_1..p_c */
+    u64 cpt = bas ? PI(bas - 1) : 0;
+    i128 corr = bas ? 0 : (i128)c - 1;
+    u64 kmax = c;                /* premiers c+1..kmax en service */
+    u32 *suiv = xmalloc((na + 2) * sizeof *suiv);
+    unsigned char *tamp = NULL;
+    u64 cap = 0, K = 0;
+    i128 somme = 0;
+    for (; bas <= z; bas += S) {
+        u64 haut = bas + S;
+        poser_motif(w, nmots, bas, c);
+        while (kmax < na && (u64)prem[kmax + 1] * prem[kmax + 1] < haut) {
+            u64 p = prem[++kmax], d = p * p;
+            if (d < bas) {
+                d = (bas + p - 1) / p * p;
+                if (!(d & 1))
+                    d += p;
+            }
+            suiv[kmax] = (u32)((d - bas - 1) / 2);
+        }
+        for (u64 k = c + 1; k <= kmax; k++) {
+            u64 p = prem[k], i = suiv[k];
+            for (; i < nbits; i += p)
+                w[i >> 6] &= ~(1ull << (i & 63));
+            suiv[k] = (u32)(i - nbits);
+        }
+        /* premiers p de ]y, sqrt(x)] avec bas <= x/p < haut */
+        u64 B = bas ? min64(x / bas, rx) : rx;
+        u64 A = max64(x / haut, y);
+        u64 cw = 0, cc = 0;
+        if (B > A) {
+            u64 f0, n = crible_intervalle(A, B, &tamp, &cap, &f0);
+            for (u64 j = n; j-- > 0;) {
+                if (!tamp[j])
+                    continue;
+                u64 v = x / (f0 + 2 * j);
+                u64 stop = (v - bas + 1) >> 1, tw = stop >> 6;
+                while (cw < tw)
+                    cc += popc(w[cw++]);
+                somme += cpt + cc + popc(w[tw] & ((1ull << (stop & 63)) - 1));
+                somme += corr;
+                K++;
+            }
+        }
+        while (cw < nmots)
+            cc += popc(w[cw++]);
+        cpt += cc;
+    }
+    free(w);
+    free(suiv);
+    free(tamp);
+    /* moins la somme des pi(p) - 1 = i - 1 pour i = a+1 .. a+K */
+    i128 b = (i128)na + K;
+    return somme - (b * (b - 1) - (i128)na * (na - 1)) / 2;
+}
+
+/* ------------------------------------------------------------------ */
+/* S1 : feuilles ordinaires                                            */
+
+static i128 calcul_S1(u64 x, u64 y, int c)
+{
+    const u16 *t = phi_tab[c];
+    u64 P = phi_per[c], tot = phi_tot[c];
+    i128 s = 0;
+    for (u64 m = 1; m <= y; m++) {
+        u16 v = fm[m];
+        if ((u64)(v >> 1) > (u64)c) {
+            u64 q = x / m;
+            u64 f = q / P * tot + t[q % P];
+            if (v & 1)
+                s -= f;
+            else
+                s += f;
+        }
+    }
+    return s;
+}
+
+/* ------------------------------------------------------------------ */
+/* S2, feuilles triviales et faciles (cas B, sans crible)              */
+
+static i128 calcul_S2_facile(u64 x, u64 y, u64 z, u64 b0)
+{
+    i128 s = 0;
+    for (u64 b = b0; b < na; b++) {
+        u64 p = prem[b], xp = x / p;
+        double dxp = (double)xp;
+        /* l > lt : n = xp / p_l < p, phi = 1 */
+        u64 lt = max64(PI(min64(xp / p, y)), b);
+        s += na - lt;
+        /* l <= ls : n >= y, feuilles du crible */
+        u64 ls = max64(PI(min64(z / p, y)), b);
+        if (lt <= ls)
+            continue;
+        /* l > lc (p_l > sqrt(xp), donc n < p_l) : plusieurs l consecutifs
+           donnent le meme k = pi(n) ; on parcourt les k croissants, le
+           groupe de k etant l'ensemble des l avec xp/p_(k+1) < p_l <= xp/p_k */
+        u64 lc = PI(min64(isqrt64(xp), y));
+        if (lc < ls)
+            lc = ls;
+        if (lc > lt)
+            lc = lt;
+        u64 l = lt, t = 0;
+        if (l > lc) {
+            u64 k = PI(quotient(xp, dxp, prem[l]));
+            while (l > lc) {
+                u64 l2 = PI(quotient(xp, dxp, prem[k + 1]));
+                if (l2 < lc)
+                    l2 = lc;
+                t += (k - b + 2) * (l - l2);
+                l = l2;
+                k++;
+            }
+        }
+        for (; l > ls; l--)
+            t += PI(quotient(xp, dxp, prem[l])) - b + 2;
+        s += t;
+    }
+    return s;
+}
+
+/* ------------------------------------------------------------------ */
+/* S2, feuilles lues dans le crible                                    */
+
+static u64 masque65[65]; /* masque65[e] : les e bits de poids faible */
+static u64 un_bit[64];   /* un_bit[e] = 2^e (evite les decalages variables) */
+
+/* nombre de bits a 1 d'indice < stop : cumul des blocs precedents, puis
+   les 2^k1 mots du bloc courant, masques, sans branchement */
+static inline __attribute__((always_inline)) u64
+compte(const u64 *w, const u32 *cum, int k1, u64 stop)
+{
+    u64 blk = stop >> (6 + k1), base = blk << k1;
+    i64 e = (i64)(stop - (base << 6));
+    u64 r = cum[blk];
+    for (u64 j = 0; j < (1ull << k1); j++, e -= 64) {
+        i64 f = e < 0 ? 0 : e;
+        f = f > 64 ? 64 : f;
+        r += popc(w[base + j] & masque65[f]);
+    }
+    return r;
+}
+
+/* cum[k] = nombre de survivants dans les blocs de compteurs < k */
+static void cumuler(u32 *cum, const u32 *c1, u64 n1)
+{
+    u32 t = 0;
+    for (u64 k = 0; k < n1; k++) {
+        cum[k] = t;
+        t += c1[k];
+    }
+    cum[n1] = t;
+}
+
+static i128 calcul_S2_crible(u64 x, u64 y, u64 z, int c, u64 b0)
+{
+    u64 bmax = PI(min64(isqrt64(z), y));
+    if (bmax + 1 > na)
+        bmax = na ? na - 1 : 0;
+    if (bmax <= (u64)c)
+        return 0;
+    u64 S = taille_segment, nbits = S / 2, nmots = S / 128;
+    int k1 = dec1;
+    u64 B1 = 1ull << k1;
+    u64 n1 = (nmots >> k1) + 1; /* blocs de compteurs, le dernier incomplet */
+    u64 *w = xmalloc((nmots + B1 + 1) * sizeof *w);
+    u32 *c1 = xmalloc(n1 * sizeof *c1), *cum = xmalloc((n1 + 1) * sizeof *cum);
+    for (int e = 0; e <= 64; e++)
+        masque65[e] = e == 64 ? ~0ull : (1ull << e) - 1;
+    for (int e = 0; e < 64; e++)
+        un_bit[e] = 1ull << e;
+    memset(w, 0, (nmots + B1 + 1) * sizeof *w);
+    u64 *phi = xmalloc((bmax + 1) * sizeof *phi);
+    u32 *suiv = xmalloc((bmax + 1) * sizeof *suiv);
+    /* masq[64 p + f] : bits t < 64 avec t = f modulo p, pour p < 64 */
+    u64 *masq = xmalloc(64 * 64 * sizeof *masq);
+    memset(masq, 0, 64 * 64 * sizeof *masq);
+    for (u64 p = 3; p < 64; p += 2)
+        for (u64 t = 0; t < 64; t++)
+            masq[64 * p + t % p] |= 1ull << t;
+    for (u64 b = c + 1; b <= bmax; b++) {
+        phi[b] = 0;
+        suiv[b] = (prem[b] - 1) / 2; /* on retire aussi p_b lui-meme */
+    }
+    /* cas (A) : liste croissante des m <= y sans carre dont le plus petit
+       facteur est d'indice >= c + 2 (les seuls utiles), et pour chaque b le
+       nombre pos[b] d'elements de la liste encore a traiter (les m vont en
+       decroissant d'un segment au suivant) */
+    u64 nl = 0, nA = min64(b0, bmax + 1);
+    u16 seuil0 = (u16)((c + 2) << 1);
+    for (u64 m = 2; m <= y; m++)
+        nl += fm[m] >= seuil0;
+    u32 *lm = xmalloc((nl + 1) * sizeof *lm);
+    u16 *lv = xmalloc((nl + 1) * sizeof *lv);
+    u64 *pos = xmalloc((nA + 1) * sizeof *pos);
+    lm[0] = 0; /* sentinelle */
+    lv[0] = 0;
+    nl = 0;
+    for (u64 m = 2; m <= y; m++)
+        if (fm[m] >= seuil0) {
+            lm[++nl] = (u32)m;
+            lv[nl] = fm[m];
+        }
+    for (u64 b = c + 1; b < nA; b++)
+        pos[b] = nl;
+    i128 s2 = 0;
+    for (u64 bas = 0; bas <= z; bas += S) {
+        u64 haut = bas + S;
+        /* b n'a de feuille n >= bas que si p_b^2 <= x / bas */
+        while (bmax > (u64)c && (u128)prem[bmax] * prem[bmax] * bas > x)
+            bmax--;
+        if (bmax <= (u64)c)
+            break;
+        poser_motif(w, nmots, bas, c);
+        memset(c1, 0, n1 * sizeof *c1);
+        u64 total = 0; /* survivants du segment */
+        for (u64 j = 0; j < nmots; j++) {
+            u32 v = (u32)popc(w[j]);
+            c1[j >> k1] += v;
+            total += v;
+        }
+        for (u64 b = c + 1; b <= bmax; b++) {
+            u64 p = prem[b], xp = x / p, ph = phi[b];
+            double dxp = (double)xp;
+            if (b < b0) {
+                cumuler(cum, c1, n1);
+                /* (A) m quelconque, bas <= xp / m < haut */
+                u64 mmax = bas ? min64(xp / bas, y) : y;
+                u64 mmin = max64(xp / haut, y / p);
+                u16 seuil = (u16)((b << 1) | 1);
+                i128 plus = 0, moins = 0;
+                u64 j = pos[b];
+                while (lm[j] > mmax)
+                    j--;
+                for (; lm[j] > mmin; j--) {
+                    u16 v = lv[j];
+                    if (v > seuil) {
+                        u64 n = quotient(xp, dxp, lm[j]);
+                        u64 f = ph + compte(w, cum, k1,
+                                            (n - bas + 1) >> 1);
+                        if (v & 1)
+                            plus += f;
+                        else
+                            moins += f;
+                    }
+                }
+                pos[b] = j;
+                s2 += plus - moins;
+            } else {
+                /* (B) m = p_l, l > b, p_l <= z / p */
+                u64 vmax = min64(z / p, y);
+                if (bas)
+                    vmax = min64(vmax, xp / bas);
+                u64 vmin = max64(xp / haut, p);
+                i128 plus = 0;
+                u64 l = PI(vmax);
+                if (prem[l] > vmin) /* sinon aucune feuille ici */
+                    cumuler(cum, c1, n1);
+                for (; prem[l] > vmin; l--) {
+                    u64 n = quotient(xp, dxp, prem[l]);
+                    plus += ph + compte(w, cum, k1,
+                                        (n - bas + 1) >> 1);
+                }
+                s2 += plus;
+            }
+            phi[b] = ph + total;
+            /* retrait des multiples impairs de p_b, compteurs tenus a jour */
+            u64 i = suiv[b];
+            if (p < 64) {
+                /* plusieurs multiples par mot : masques periodiques */
+                const u64 *mq = masq + 64 * p;
+                u64 f = i, r64 = 64 % p;
+                for (u64 j = 0; j < nmots;) {
+                    u64 fin = min64((j | (B1 - 1)) + 1, nmots), k = j >> k1;
+                    u32 d = 0;
+                    for (; j < fin; j++) {
+                        u64 v = w[j], m = mq[f];
+                        d += (u32)popc(v & m);
+                        w[j] = v & ~m;
+                        f = f >= r64 ? f - r64 : f + p - r64;
+                    }
+                    c1[k] -= d;
+                    total -= d;
+                }
+                suiv[b] = (u32)f;
+            } else if (p < 32 * B1) {
+                /* plusieurs multiples par bloc de compteurs */
+                while (i < nbits) {
+                    u64 k = i >> (6 + k1);
+                    u64 fin = min64((k + 1) << (6 + k1), nbits);
+                    u32 d = 0;
+                    for (; i < fin; i += p) {
+                        u64 *q = &w[i >> 6], v = *q, m = un_bit[i & 63];
+                        d += (v & m) != 0;
+                        *q = v & ~m;
+                    }
+                    c1[k] -= d;
+                    total -= d;
+                }
+                suiv[b] = (u32)(i - nbits);
+            } else {
+                for (; i < nbits; i += p) {
+                    u64 *q = &w[i >> 6], v = *q, m = un_bit[i & 63];
+                    u32 la = (v & m) != 0;
+                    *q = v & ~m;
+                    c1[i >> (6 + k1)] -= la;
+                    total -= la;
+                }
+                suiv[b] = (u32)(i - nbits);
+            }
+        }
+    }
+    free(lm);
+    free(lv);
+    free(pos);
+    free(masq);
+    free(w);
+    free(c1);
+    free(cum);
+    free(phi);
+    free(suiv);
+    return s2;
+}
+
+/* ------------------------------------------------------------------ */
+/* pi(x)                                                               */
+
+/* alpha regle empiriquement (optimum tres plat) : 14 pour 10^15, puis
+   un facteur 1,3 par decade */
+static double alpha_auto(u64 x)
+{
+    double a = 14.0 * pow(1.3, log10((double)x) - 15.0);
+    return a < 1 ? 1 : a;
+}
+
+static u64 pi_lmo(u64 x)
+{
+    static const unsigned char petits[] = {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41,
+                                           43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97};
+    if (x < 100) {
+        u64 n = 0;
+        while (n < sizeof petits && petits[n] <= x)
+            n++;
+        return n;
+    }
+    double t0 = chrono();
+    double alpha = alpha_force > 0 ? alpha_force : alpha_auto(x);
+    u64 x3 = icbrt64(x), x2 = isqrt64(x);
+    double yd = alpha * (double)x3;
+    u64 y = yd >= (double)x2 ? x2 : (u64)yd;
+    if (y < x3)
+        y = x3;
+    if (y > x2)
+        y = x2;
+    if (y > 1000000000ull) {
+        fprintf(stderr, "alpha trop grand (y = %llu > 10^9)\n", (unsigned long long)y);
+        exit(1);
+    }
+    u64 z = x / y;
+    construire_tables(y);
+    int c = na < CMAX ? (int)na : CMAX;
+    construire_c(c);
+    /* premier b du cas (B) : p_b^2 >= y */
+    u64 b0 = c + 1;
+    while (b0 < na && (u64)prem[b0] * prem[b0] < y)
+        b0++;
+    double t1 = chrono();
+    i128 P2 = calcul_P2(x, y, z, c);
+    double t2 = chrono();
+    i128 S1 = calcul_S1(x, y, c);
+    double t3 = chrono();
+    i128 S2f = calcul_S2_facile(x, y, z, b0);
+    double t4 = chrono();
+    i128 S2c = calcul_S2_crible(x, y, z, c, b0);
+    double t5 = chrono();
+    i128 r = S1 + S2f + S2c + (i128)na - 1 - P2;
+    if (bavard) {
+        fprintf(stderr, "alpha = %.3f  y = %llu  z = %llu  a = pi(y) = %llu  c = %d\n",
+                alpha, (unsigned long long)y, (unsigned long long)z,
+                (unsigned long long)na, c);
+        fprintf(stderr, "tables        : %8.2f s\n", t1 - t0);
+        fprintf(stderr, "P2            : %8.2f s  %.6Le\n", t2 - t1, (long double)P2);
+        fprintf(stderr, "S1            : %8.2f s  %.6Le\n", t3 - t2, (long double)S1);
+        fprintf(stderr, "S2 faciles    : %8.2f s  %.6Le\n", t4 - t3, (long double)S2f);
+        fprintf(stderr, "S2 crible     : %8.2f s  %.6Le\n", t5 - t4, (long double)S2c);
+    }
+    liberer_tables();
+    return (u64)r;
+}
+
+/* ------------------------------------------------------------------ */
+/* tests                                                               */
+
+static int tests(int nmax)
+{
+    int ok = 1;
+    /* 1. contre un crible, en variant alpha, la taille des segments et
+          celle des blocs de compteurs */
+    u64 N = 6000000;
+    unsigned char *s = xmalloc(N + 1);
+    memset(s, 1, N + 1);
+    s[0] = s[1] = 0;
+    for (u64 i = 2; i * i <= N; i++)
+        if (s[i])
+            for (u64 j = i * i; j <= N; j += i)
+                s[j] = 0;
+    u32 *cum = xmalloc((N + 1) * sizeof *cum);
+    u32 t = 0;
+    for (u64 v = 0; v <= N; v++)
+        cum[v] = t += s[v];
+    static const double alphas[] = {1, 1.3, 2, 3.5, 6, 10, 17, 40, 1e9};
+    static const u64 segs[] = {128, 256, 1024, 8192, 1 << 19};
+    static const int decs[] = {0, 1, 3, 5, 2};
+    u64 seg0 = taille_segment, vus = 0, combi = 0;
+    int d1 = dec1, ok1 = 1;
+    double af = alpha_force;
+    for (u64 v = 0; v <= N; v++) {
+        int pris = v < 4000 || v % 4099 == 0 || v + 2 > N;
+        if (!pris && v > 1) {
+            /* voisinage des carres et des cubes de premiers */
+            for (u64 d = 0; d <= 1 && !pris; d++) {
+                u64 r2 = isqrt64(v + d), r3 = icbrt64(v + d);
+                pris = (r2 * r2 == v + d && s[r2]) || (r3 * r3 * r3 == v + d && s[r3]);
+            }
+        }
+        if (!pris)
+            continue;
+        for (int rep = 0; rep < (v < 4000 ? 1 : 3); rep++) {
+            combi++;
+            alpha_force = alphas[combi % 9];
+            taille_segment = segs[(combi / 9) % 5];
+            dec1 = decs[(combi / 45) % 5];
+            vus++;
+            u64 r = pi_lmo(v);
+            if (r != cum[v]) {
+                printf("ERREUR pi(%llu) = %llu, obtenu %llu (alpha %g, segment %llu)\n",
+                       (unsigned long long)v, (unsigned long long)cum[v],
+                       (unsigned long long)r, alpha_force,
+                       (unsigned long long)taille_segment);
+                ok1 = 0;
+            }
+        }
+    }
+    /* tous les reglages sur quelques x */
+    for (u64 v = N - 40; v <= N; v += 8)
+        for (int ia = 0; ia < 9; ia++)
+            for (int is = 0; is < 5; is++)
+                for (int id = 0; id < 5; id++) {
+                    alpha_force = alphas[ia];
+                    taille_segment = segs[is];
+                    dec1 = decs[id];
+                    vus++;
+                    if (pi_lmo(v) != cum[v]) {
+                        printf("ERREUR pi(%llu) (alpha %g, segment %llu, blocs %d)\n",
+                               (unsigned long long)v, alpha_force,
+                               (unsigned long long)taille_segment, dec1);
+                        ok1 = 0;
+                    }
+                }
+    taille_segment = seg0;
+    dec1 = d1;
+    alpha_force = af;
+    free(s);
+    free(cum);
+    printf("pi contre crible, %llu calculs pour x <= %llu : %s\n",
+           (unsigned long long)vus, (unsigned long long)N, ok1 ? "OK" : "ERREUR");
+    ok &= ok1;
+
+    /* 2. valeurs publiees */
+    static const u64 pi10[] = {0, 4, 25, 168, 1229, 9592, 78498, 664579,
+                               5761455, 50847534, 455052511, 4118054813ull,
+                               37607912018ull, 346065536839ull, 3204941750802ull,
+                               29844570422669ull, 279238341033925ull,
+                               2623557157654233ull, 24739954287740860ull,
+                               234057667276344607ull};
+    printf("\n  n   pi(10^n)             temps(s)\n");
+    u64 x = 1;
+    for (int n = 1; n <= nmax; n++) {
+        x *= 10;
+        double t0 = chrono();
+        u64 v = pi_lmo(x);
+        t0 = chrono() - t0;
+        printf(" %2d   %-18llu  %8.2f  %s\n", n, (unsigned long long)v, t0,
+               v == pi10[n] ? "OK" : "ERREUR");
+        fflush(stdout);
+        ok &= v == pi10[n];
+    }
+    printf("\n%s\n", ok ? "TOUT EST CORRECT" : "DES ERREURS");
+    return !ok;
+}
+
+/* ------------------------------------------------------------------ */
+
+static u64 lire(const char *s)
+{
+    char *fin;
+    u64 b = strtoull(s, &fin, 10);
+    if (fin == s)
+        goto mauvais;
+    if (*fin == '^') {
+        const char *e0 = fin + 1;
+        u64 e = strtoull(e0, &fin, 10), r = 1;
+        if (fin == e0)
+            goto mauvais;
+        while (e--) {
+            if (b && r > UINT64_MAX / b) {
+                fprintf(stderr, "nombre trop grand : %s\n", s);
+                exit(2);
+            }
+            r *= b;
+        }
+        b = r;
+    }
+    if (*fin)
+        goto mauvais;
+    return b;
+mauvais:
+    fprintf(stderr, "nombre illisible : %s\n", s);
+    exit(2);
+}
+
+int main(int argc, char **argv)
+{
+    const char *prog = argv[0];
+    while (argc >= 2 && argv[1][0] == '-') {
+        if (!strcmp(argv[1], "-v")) {
+            bavard = 1;
+            argv++;
+            argc--;
+        } else if (!strcmp(argv[1], "-a") && argc >= 3) {
+            alpha_force = atof(argv[2]);
+            argv += 2;
+            argc -= 2;
+        } else
+            break;
+    }
+    if ((argc == 2 || argc == 3) && !strcmp(argv[1], "test")) {
+        int n = argc == 3 ? atoi(argv[2]) : 15;
+        if (n < 1 || n > 19)
+            n = 15;
+        return tests(n);
+    }
+    if (argc == 3 && !strcmp(argv[1], "pi")) {
+        u64 x = lire(argv[2]);
+        double t = chrono();
+        u64 v = pi_lmo(x);
+        t = chrono() - t;
+        printf("%llu\n", (unsigned long long)v);
+        fprintf(stderr, "temps : %.2f s\n", t);
+        return 0;
+    }
+    fprintf(stderr, "usage : %s [-v] [-a alpha] pi X | test [N]\n", prog);
+    return 2;
+}
