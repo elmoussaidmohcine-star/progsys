@@ -95,24 +95,26 @@ def Phi(v):
     return np.interp(v, VT, PT)
 
 
-def mesure(A, cell, f, lam, esp=1.0, V=5.0, fin=32):
+def mesure(A, cell, f, lam, esp=1.0, V=5.0, fin=32, agg=None, bs=None, rendre_bs=False):
     """D(x_j) pour des x_j espaces de esp * lam * x, a partir des ecarts f = comptes - attendu.
     Les cellules sont regroupees pour qu'il y en ait environ `fin` (au moins) par largeur W = lam x.
-    Rend (x_j, D_j)."""
+    Rend (x_j, D_j).  agg, bs : regroupement et points imposes (controle de la discretisation)."""
     n = len(f)
-    agg = max(1, int(lam * A / (fin * cell)))
+    if agg is None:
+        agg = max(1, int(lam * A / (fin * cell)))
     ac = agg * cell
     ns = n // agg
     F = f[:ns * agg].reshape(ns, agg).sum(axis=1)
     xfin = A + ns * ac
     h = int(math.ceil(V * lam * xfin / ac)) + 1
-    b, bs = h, []
-    while b <= ns - h:
-        bs.append(b)
-        b += max(1, int(round(esp * lam * (A + b * ac) / ac)))
-    if not bs:
-        return np.zeros(0), np.zeros(0)
-    bs = np.array(bs)
+    if bs is None:
+        b, bs = h, []
+        while b <= ns - h:
+            bs.append(b)
+            b += max(1, int(round(esp * lam * (A + b * ac) / ac)))
+    bs = np.array([b for b in bs if h <= b <= ns - h], dtype=np.int64)
+    if len(bs) == 0:
+        return (np.zeros(0), np.zeros(0), bs) if rendre_bs else (np.zeros(0), np.zeros(0))
     K = np.arange(-h, h)
     toff = (K + 0.5) * ac
     saut = (K < 0).astype(float)
@@ -123,7 +125,7 @@ def mesure(A, cell, f, lam, esp=1.0, V=5.0, fin=32):
         xx = xs[i0:i0 + 1000]
         u = np.log1p(toff[None, :] / xx[:, None]) / lam
         D[i0:i0 + 1000] = np.sum(F[bb[:, None] + K[None, :]] * (Phi(u) - saut[None, :]), axis=1)
-    return xs, D
+    return (xs, D, bs) if rendre_bs else (xs, D)
 
 
 # ---------------------------------------------------------------- (c) modele des zeros
@@ -145,8 +147,9 @@ def sigma_c(x, lam):
 
 # ---------------------------------------------------------------- (b) borne de Selberg explicite
 def reste_N(u):
-    """|N(u) - (u/2pi) ln(u/2pi e) - 7/8| <= ... pour u >= e   (Trudgian 2014, cite de memoire)"""
-    return 0.112 * np.log(u) + 0.278 * np.log(np.log(u)) + 2.510 + 0.2 / u
+    """|N(u) - (u/2pi) ln(u/2pi e) - 7/8| <= 0,112 ln u + 0,278 ln ln u + 3,385 + 0,2/u pour u >= e
+    (Trudgian 2014 ; constantes lues dans un tableau de Hasanalizade-Shen-Wong 2021, article original non relu)"""
+    return 0.112 * np.log(u) + 0.278 * np.log(np.log(u)) + 3.385 + 0.2 / u
 
 
 def borne_b(X, lam):
@@ -237,6 +240,13 @@ controle(pire < 0.02, "modele des zeros : Var D = 0,2337 W (ln(1/(2 pi lambda)) 
 controle(abs(2 * float(np.sum(1 / (0.25 + G * G))) + 2 * (math.log(TMAX / (2 * math.pi)) + 1) / (2 * math.pi * TMAX) - 0.04619) < 2e-4,
          "somme sur tous les zeros de 1/|rho|^2 = 2 + gamma - ln(4 pi) = 0,0462 : sans aucun zero, ecart-type 0,215 sqrt(x) / ln x")
 
+pire = 0.0
+for s_ in (0.25, 0.35, 0.5, 1.0):
+    reel = np.array([float(np.sum(np.exp(-s_ * s_ * (g - G) ** 2 / 2))) for g in G[50:1900]])
+    maj = np.log(G[50:1900] / (2 * math.pi)) / (s_ * math.sqrt(2 * math.pi)) + 2 * reste_N(G[50:1900] + 8 / s_)
+    pire = max(pire, float(np.max(reel / maj)))
+controle(pire < 1, "borne (b) : nombre pondere de zeros voisins N_s(gamma) sous sa majoration pour les zeros 51 a 1900 (rapport au plus %.2f)" % pire)
+
 # ---------------------------------------------------------------- B : mesures
 print()
 print("B.  Loi mesuree de D(x).  lambda = c / T, T = x^theta, W = lambda x.  Echantillons espaces de W.")
@@ -281,20 +291,26 @@ for A, cell, n in PLAGES:
                        maxD=float(np.abs(D).max()), maxz=float(np.abs(z).max()) / sd, matt=max_gauss(N),
                        p2=100 * float(np.mean(np.abs(zc) > 2 * sd)), p3=100 * float(np.mean(np.abs(zc) > 3 * sd)),
                        cor=cor, b=bb / float(np.sqrt(np.mean(D ** 2))), W=lam * xm)
+            res["p1"] = float(np.mean(np.abs(D) < 1))
             resultats[k, nom, c] = res
             print("   10^%-2d  %-5s  %3.1f  %8.2e %6d  %+8.1f  %10.1f  %9.1f   %5.2f   %+5.2f  %+5.2f  %8.1f  %5.2f    %4.2f    %5.2f   %5.2f   %+5.2f  %6.1f"
                   % (k, nom, c, res["W"], N, res["moy"], res["et"], res["sig"], sd, asy, apl, res["maxD"], res["maxz"],
                      res["matt"], res["p2"], res["p3"], cor, res["b"]))
             sys.stdout.flush()
-    # controle de la discretisation : cellules deux fois plus fines, meme lambda
-    if (k, THETAS[-1][0], C0) in resultats:
-        lam = C0 / A ** THETAS[-1][1]
-        x1, D1 = mesure(A, cell, f, lam, fin=16)
-        x2, D2 = mesure(A, cell, f, lam, fin=64)
-        m = min(len(D1), len(D2), 50)
-        # memes points seulement si les grilles coincident : on compare les ecarts-types
-        controle(abs(D1.std() / D2.std() - 1) < 0.1 if m >= 30 else True,
-                 "10^%d : ecart-type insensible a la finesse des cellules (16 ou 64 par W) : %.1f et %.1f" % (k, D1.std(), D2.std()))
+    # controle de la discretisation : memes points x_j, cellules quatre fois plus fines que dans la mesure (32 par W)
+    cas = [(nom, th, c) for nom, th in THETAS for c in (1.0, C0)
+           if (k, nom, c) in resultats and c / A ** th * A >= 128 * cell]
+    if cas:
+        nom, th, c = cas[-1]
+        lam = c / A ** th
+        a2 = max(1, int(lam * A / (128 * cell)))
+        x1, D1, b1 = mesure(A, cell, f, lam, agg=4 * a2, rendre_bs=True)
+        x2, D2 = mesure(A, cell, f, lam, agg=a2, bs=4 * b1)
+        m = min(len(D1), len(D2))
+        ec = float(np.sqrt(np.mean((D1[:m] - D2[:m]) ** 2))) / float(D2.std())
+        controle(m >= 10 and ec < 0.04 and abs(D1[:m].std() / D2[:m].std() - 1) < 0.01,
+                 "10^%d, theta = %s, c = %.1f : memes x, cellules 4 fois plus fines : D change de %.3f ecart-type (moyenne quadratique), l'ecart-type de %.2f %%"
+                 % (k, nom, c, ec, 100 * abs(D1[:m].std() / D2[:m].std() - 1)))
 
 gros = [r for r in resultats.values() if r["N"] >= 100]
 tous = list(resultats.values())
@@ -311,37 +327,71 @@ controle(all(r["maxz"] < r["matt"] + 1.5 for r in tous),
 controle(all(abs(r["apl"]) < 6 * math.sqrt(24 / r["N"]) + 0.1 for r in gros),
          "aplatissement compatible avec une loi gaussienne sur ces cases (|exces| < 6 erreurs-types + 0,1)")
 
+# proportion des x ou |D(x)| < 1 (seuls x ou zeros + parite donneraient pi(x) exact) : densite gaussienne en 0
+print()
+print("    Proportion des x avec |D(x)| < 1 :   observee   attendue 2 / (sigma sqrt(2 pi))")
+bons = []
+for (k, nom, c), r in sorted(resultats.items()):
+    att = 2 / (r["et"] * math.sqrt(2 * math.pi))
+    if r["N"] * att >= 15:
+        bons.append(r["p1"] / att)
+        print("      10^%d, theta = %-4s, c = %.1f, N = %6d :   %.5f    %.5f" % (k, nom, c, r["N"], r["p1"], att))
+controle(len(bons) > 0 and all(0.5 < b < 1.6 for b in bons),
+         "|D(x)| < 1 pour une proportion 0,8 / sigma des x (rapport observe / attendu entre %.2f et %.2f) : rare, et non reconnaissable"
+         % (min(bons), max(bons)))
+
 # ---------------------------------------------------------------- C : table de synthese
+def b_publie(x, lam):
+    """Consequence de Cully-Hugill et Dudek 2024 (sous RH, x >= 10^8, delta <= 10^-8) :
+       int_1^x |theta(y + delta y) - theta(y) - delta y|^2 dy < 202 delta x^2 ln^2 x.
+    Par l'inegalite de Minkowski sur le noyau gaussien : moyenne quadratique de D sur [x, 2x] <= 23,4 sqrt(lambda x).
+    Rend None si la fenetre (5 lambda) sort du domaine delta <= 10^-8 de l'enonce publie."""
+    if 5 * lam > 1e-8:
+        return None
+    m12 = 2 ** 0.25 * math.gamma(0.75) / math.sqrt(math.pi)        # E |v|^(1/2), v gaussien reduit
+    return math.sqrt(202 * m12 ** 2 * 4 * lam * x)
+
+
+controle(abs(math.sqrt(202 * (2 ** 0.25 * math.gamma(0.75) / math.sqrt(math.pi)) ** 2 * 4) - 23.4) < 0.1,
+         "constante de la version publiee de (b) : sqrt(202 * 0,676 * 4) = 23,4")
 print()
 print("C.  Nombre de valeurs de pi(x) encore possibles apres T operations, en bits (log2).  lambda = 6,5 / T.")
-print("    (a) tout x, sous RH : min(Schoenfeld, Brun-Titchmarsh sur la fenetre).   (b) 99 %% des x de [x, 2x], sous RH :")
-print("    2 * 10 * borne quadratique.   (c) typique, NON garanti : 12 sigma du modele des zeros (regle des 6 ecarts-types).")
-print("    Avec le bit de parite : un bit de moins partout.")
-print("     x      T          (a)    BT seul    (b)     (c)    sigma (c)     | avec parite : (a)    (b)    (c)")
+print("    (a)  tout x, sous RH : min(Schoenfeld, Brun-Titchmarsh sur la fenetre).")
+print("    (b)  99 % des x de [x, 2x], sous RH : 2 * 10 * (borne en moyenne quadratique).  'publie' : constante 202 de")
+print("         Cully-Hugill et Dudek ; 'ici' : constante derivee dans le rapport (non relue).  Plafonne par (a) et par T = 1.")
+print("    (c)  typique, NON garanti : 12 sigma du modele des zeros (regle des 6 ecarts-types).")
+print("    Avec le bit de parite : un bit de moins dans chaque colonne.")
+print("     x      T          (a)    BT seul  (b) publie  (b) ici   (c)    sigma (c)   valeurs (c)")
 synth = {}
 for k in (16, 20, 24):
     x = 10.0 ** k
     sch = math.log2(2 * schoenfeld(x))
     s0 = math.sqrt(0.0462 * x) / math.log(x)
-    synth[k, "1"] = (sch, None, min(sch, math.log2(20 * s0)), math.log2(12 * s0), s0)
-    print("   10^%d  %-9s %5.1f      -     %5.1f   %5.1f   %9.2e     |              %5.1f  %5.1f  %5.1f"
-          % (k, "1 (li)", sch, synth[k, "1"][2], synth[k, "1"][3], s0, sch - 1, synth[k, "1"][2] - 1, synth[k, "1"][3] - 1))
+    b0 = min(sch, math.log2(20 * s0))
+    synth[k, "1"] = (sch, None, b0, math.log2(12 * s0), s0)
+    print("   10^%d  %-9s %5.1f      -        -       %5.1f   %5.1f   %9.2e   %9.2e" % (k, "1 (li)", sch, b0, math.log2(12 * s0), s0, 12 * s0))
     for nom, th in (("x^(1/4)", 0.25), ("x^(1/3)", 1 / 3), ("x^(3/7)", 3 / 7), ("x^0,45", 0.45)):
         lam = C0 / x ** th
         bt = math.log2(brun_titchmarsh(x, lam))
         a = min(sch, bt)
-        b = min(a, math.log2(20 * borne_b(x, lam)))
+        b = min(a, b0, math.log2(20 * borne_b(x, lam)))
+        bp_ = b_publie(x, lam)
         sg = sigma_c(x, lam)
         cc = math.log2(12 * sg)
         synth[k, nom] = (a, bt, b, cc, sg)
-        print("   10^%d  %-9s %5.1f   %5.1f    %5.1f   %5.1f   %9.2e     |              %5.1f  %5.1f  %5.1f"
-              % (k, nom, a, bt, b, cc, sg, a - 1, b - 1, cc - 1))
+        print("   10^%d  %-9s %5.1f   %5.1f    %6s     %5.1f   %5.1f   %9.2e   %9.2e"
+              % (k, nom, a, bt, "hors" if bp_ is None else "%.1f" % min(a, b0, math.log2(20 * bp_)), b, cc, sg, 12 * sg))
 controle(all(v[1] is None or v[1] > v[0] for v in synth.values()),
          "(a) : pour T <= x^0,45 la borne de Brun-Titchmarsh est moins bonne que Schoenfeld : la courbe garantie est plate")
 controle(all(synth[k, "x^(3/7)"][2] < synth[k, "1"][0] - 5 for k in (16, 20, 24)),
-         "(b) : a T = x^(3/7), la garantie pour 99 %% des x gagne plus de 5 bits sur la garantie pour tout x")
+         "(b) : a T = x^(3/7), la garantie pour 99 % des x (constante derivee ici) gagne plus de 5 bits sur la garantie pour tout x")
 controle(all(abs((synth[k, "x^(3/7)"][3] - 2 / 7 * k * math.log2(10))) < 4 for k in (16, 20, 24)),
          "(c) : a T = x^(3/7), environ (2/7) log2 x bits restants, a 4 bits pres")
+# exposants : pente de log2 sigma entre 10^20 et 10^24
+for nom, th in (("x^(1/4)", 0.25), ("x^(1/3)", 1 / 3), ("x^(3/7)", 3 / 7)):
+    pente = (math.log2(synth[24, nom][4]) - math.log2(synth[20, nom][4])) / (4 * math.log2(10))
+    controle(abs(pente - (1 - th) / 2) < 0.02, "(c) : exposant du modele entre 10^20 et 10^24 a T = %s : %.3f, attendu (1 - theta)/2 = %.3f"
+             % (nom, pente, (1 - th) / 2))
 
 print()
 print("duree : %.0f s" % (time.time() - t_debut))

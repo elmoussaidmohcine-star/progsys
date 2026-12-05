@@ -1,12 +1,13 @@
 # Index des rapports et des programmes
 
-Mis à jour le 4 décembre 2026 (rapport n°9).
+Mis à jour le 5 décembre 2026 (rapport n°10).
 
 ## Pour aller vite
 
 1. `rapport-09.md` : vision d'ensemble et bilan.
 2. `rapport-07.md` : les deux résultats pratiques (parité en x^(3/7), π(x) entier jusqu'à 10¹⁹).
 3. `rapport-08.md` : deuxième bit et généralisation.
+4. `rapport-10.md` : ce que l'hypothèse de Riemann démontrée change.
 
 ## Ordre de lecture logique
 
@@ -20,6 +21,7 @@ Mis à jour le 4 décembre 2026 (rapport n°9).
 | 6 | `recherche-analytique.md` | la voie des zéros de ζ |
 | 7 | `recherche-barrieres.md` | pourquoi on ne peut pas démontrer l'impossibilité |
 | 8 | `recherche-li.md` | test de l'article de Li |
+| 9 | `rapport-10.md`, `recherche-rh-*.md` | hypothèse de Riemann : conséquences, lemme manquant, courbe d'incertitude |
 
 ## État des documents
 
@@ -34,6 +36,8 @@ Mis à jour le 4 décembre 2026 (rapport n°9).
 | `rapport-07.md` | à jour | |
 | `rapport-08.md` | à jour | la piste 13/27 est précisée par `recherche-li.md` |
 | `rapport-09.md` | à jour | synthèse |
+| `rapport-10.md` | à jour | hypothèse de Riemann |
+| `recherche-rh-etat.md`, `recherche-rh-premier.md`, `recherche-rh-courbe.md` | à jour | |
 | `note-parity.md` | à compléter | titre encore en 4/9 ; mise à jour en tête |
 | `notes-3-7.md` | archive | calcul groupé de Mertens, sans gain |
 | `recherche-modulo.md` | corrigé | trois lignes corrigées, voir rapport n°9, section 7.1 |
@@ -66,6 +70,7 @@ Mis à jour le 4 décembre 2026 (rapport n°9).
 | `li_*.py` | prototype de l'algorithme de Li | à jour |
 | `tau3_*.py` | exposants et formules pour trois variables | à jour |
 | `modulo_*.py` | identités modulo 3, 4, 8 | à jour ; `modulo_classes.py` dépassé par `classes.c` |
+| `rh_*.py` | conséquences de l'hypothèse de Riemann ; `rh_fenetre.py` utilise `c/fenetre.c` | à jour |
 | `exp*.py` | expériences des rapports n°1 et n°2 | archive |
 
 Chaque script récent se lance sans argument et se termine par `BILAN : OK`.
