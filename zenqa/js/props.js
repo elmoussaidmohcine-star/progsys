@@ -1,0 +1,144 @@
+'use strict';
+// ZENQA — street furniture: instanced, mostly breakable when a vehicle ploughs through it.
+(function (G) {
+  const hex = G.hex, mul = G.mul, hash = G.hash, N = G.N;
+
+  function defs() {
+    const D = {};
+    const mk = (name, r, brk, slow, build, o) => { const g = new G.GB(false); build(g); D[name] = Object.assign({ geo: g.build(), r, brk, slow, solid: true }, o || {}); };
+    const metal = [0.2, 0.22, 0.2], gold = [0.86, 0.66, 0.24], wood = hex(0x6b4a2f), white = hex(0xf2ede4);
+    mk('lamp', 0.22, 7, 0.82, g => {
+      g.cyl(0, 0, 0, 0.16, 0.1, 0.8, 6, metal, { cap: false }); g.cyl(0, 0.8, 0, 0.07, 0.055, 4.3, 6, metal, { cap: false });
+      g.box(-0.04, 4.9, 0, 0.04, 5.0, 0.9, metal, { bottom: true, botShade: 1 });
+      g.cyl(0, 4.35, 0.85, 0.12, 0.26, 0.5, 6, gold, { cap: false, capBottom: true }); g.cyl(0, 4.85, 0.85, 0.3, 0.0, 0.28, 6, metal);
+      g.cyl(0, 4.4, 0.85, 0.1, 0.2, 0.42, 6, [1, 0.9, 0.6], { cap: false });
+    }, { glow: [0, 4.6, 0.85] });
+    mk('bin', 0.35, 1.5, 0.97, g => { g.cyl(0, 0, 0, 0.28, 0.33, 0.9, 8, hex(0x2f6a4a)); g.cyl(0, 0.9, 0, 0.36, 0.36, 0.06, 8, hex(0x1f4a34)); });
+    mk('bench', 0.8, 2, 0.95, g => { g.box(-0.9, 0.4, -0.22, 0.9, 0.48, 0.22, wood, { bottom: true, botShade: 1 }); g.box(-0.9, 0.48, -0.22, 0.9, 0.95, -0.16, wood, { botShade: 1 }); for (const a of [-0.75, 0.75]) g.box(a - 0.05, 0, -0.2, a + 0.05, 0.4, 0.2, metal); });
+    mk('table', 0.7, 1.5, 0.97, g => {
+      g.cyl(0, 0, 0, 0.05, 0.05, 0.72, 4, metal, { cap: false }); g.cyl(0, 0.72, 0, 0.42, 0.42, 0.04, 6, white, { capBottom: true });
+      for (const a of [-1, 1]) { g.cbox(a * 0.7, 0.0, 0, 0.36, 0.45, 0.36, hex(0xb8322a)); g.cbox(a * 0.86, 0.45, 0, 0.04, 0.42, 0.36, hex(0xb8322a)); }
+    });
+    mk('parasol', 0.5, 2, 0.95, g => {
+      g.cyl(0, 0, 0, 0.04, 0.04, 2.3, 5, wood, { cap: false });
+      for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283, b = (k + 1) / 8 * 6.283; g.tri([Math.cos(a) * 1.7, 2.0, Math.sin(a) * 1.7], [Math.cos(b) * 1.7, 2.0, Math.sin(b) * 1.7], [0, 2.55, 0], k % 2 ? [1, 1, 1] : [0.82, 0.82, 0.82], [0, 1, 0]); g.tri([Math.cos(a) * 1.7, 2.0, Math.sin(a) * 1.7], [Math.cos(b) * 1.7, 2.0, Math.sin(b) * 1.7], [0, 2.5, 0], [0.6, 0.6, 0.6], [0, -1, 0]); }
+      g.box(-0.9, 0, -0.9, 0.9, 0.03, 0.9, [0.75, 0.3, 0.25]); g.cyl(0.4, 0.03, 0.3, 0.2, 0.14, 0.3, 6, hex(0xc9662a));
+    }, { tints: [0xd9483a, 0xf2ede4, 0xe2b93b, 0x2f7f8a, 0x3a57b8] });
+    mk('sacks', 0.9, 1.5, 0.96, g => {
+      const sp = [0xe2a020, 0xb8322a, 0xd9662a, 0x6b4a2f, 0x7a8f3a, 0xf0d890].map(hex);
+      for (let k = 0; k < 4; k++) { const x = -0.9 + k * 0.6; g.cyl(x, 0, 0, 0.26, 0.3, 0.5, 7, hex(0xc9b48a), { cap: false }); g.cyl(x, 0.48, 0, 0.27, 0.0, 0.34, 7, sp[k]); }
+      for (let k = 0; k < 3; k++) { const x = -0.6 + k * 0.6; g.cyl(x, 0, -0.5, 0.26, 0.3, 0.6, 7, hex(0xbfa77c), { cap: false }); g.cyl(x, 0.58, -0.5, 0.27, 0.0, 0.34, 7, sp[k + 3]); }
+    });
+    mk('pots', 0.9, 1.5, 0.96, g => {
+      const c = [0xc9662a, 0x2f5fb3, 0xe8d9b0, 0x1f7a6a].map(hex);
+      for (let k = 0; k < 4; k++) { const x = -0.85 + k * 0.56, z = (k % 2) * -0.4; g.cyl(x, 0, z, 0.24, 0.26, 0.12, 8, c[k], { cap: false }); g.cyl(x, 0.12, z, 0.25, 0.04, 0.34, 8, c[k]); }
+      g.cyl(0.9, 0, -0.3, 0.2, 0.3, 0.7, 8, c[0], { cap: false }); g.cyl(0.9, 0.7, -0.3, 0.3, 0.16, 0.25, 8, c[0]);
+    });
+    mk('stall', 2.6, 3, 0.8, g => {
+      for (const a of [-2, 2]) for (const b of [-2, 2]) g.cyl(a, 0, b, 0.06, 0.06, 2.7, 5, metal, { cap: false });
+      g.pyramid(-2.4, 2.7, -2.4, 2.4, 2.4, 0.9, white); g.box(-2.4, 2.45, -2.4, 2.4, 2.7, 2.4, hex(0xe9e2d0), { top: false, botShade: 1 });
+      g.box(-2, 0, 1.3, 2, 0.95, 1.9, hex(0xe9e2d0)); g.box(-2, 0, -1.9, -1.4, 0.95, 1.3, hex(0xe9e2d0)); g.box(1.4, 0, -1.9, 2, 0.95, 1.3, hex(0xe9e2d0));
+      const food = [0xc9662a, 0xe2b93b, 0x7a8f3a, 0xb8322a, 0xf2ede4].map(hex);
+      for (let k = 0; k < 5; k++) g.cyl(-1.6 + k * 0.8, 0.95, 1.6, 0.26, 0.2, 0.14, 7, food[k]);
+      g.box(-0.9, 0, -1.2, 0.9, 0.8, -0.2, [0.3, 0.3, 0.32]); g.cyl(0, 0.8, -0.7, 0.4, 0.36, 0.3, 8, [0.2, 0.2, 0.2]);
+      g.box(-2.3, 0.42, 2.5, 2.3, 0.48, 2.9, wood, { bottom: true }); g.box(-2.2, 0, 2.6, -2.1, 0.42, 2.8, wood); g.box(2.1, 0, 2.6, 2.2, 0.42, 2.8, wood);
+    }, { glow: [0, 2.3, 0] });
+    mk('juice', 1.8, 3, 0.82, g => {
+      const gr = hex(0x1f7a4a), or = hex(0xf08a1c);
+      g.box(-1.7, 0.45, -0.7, 1.7, 1.25, 0.7, gr, { bottom: true }); g.box(-1.75, 1.25, -0.75, 1.75, 1.32, 0.75, hex(0xe9e2d0));
+      for (const a of [-1.6, 1.6]) for (const b of [-0.65, 0.65]) g.cyl(a, 1.3, b, 0.04, 0.04, 1.2, 4, metal, { cap: false });
+      g.box(-1.85, 2.5, -0.85, 1.85, 2.62, 0.85, gr, { bottom: true, botShade: 1 }); g.box(-1.85, 2.2, 0.8, 1.85, 2.5, 0.86, hex(0xf2c230), { botShade: 1 });
+      for (let k = 0; k < 9; k++) { g.cyl(-1.4 + k * 0.35, 1.32, 0.35, 0.17, 0.0, 0.3, 4, or); if (k < 8) g.cyl(-1.22 + k * 0.35, 1.5, 0.35, 0.17, 0.0, 0.34, 4, mul(or, 1.08)); }
+      for (let k = 0; k < 6; k++) g.cyl(-1.3 + k * 0.5, 1.95, 0.6, 0.15, 0.0, 0.26, 4, or, { capBottom: true });
+      for (const a of [-1.2, 1.2]) g.cylX(a, 0.36, 0.72, 0.36, 0.08, 8, [0.15, 0.15, 0.15], [0.5, 0.5, 0.5]);
+    });
+    mk('crate', 0.7, 1.5, 0.95, g => { g.box(-0.5, 0, -0.5, 0.5, 0.7, 0.5, hex(0x9a7a4a)); g.box(-0.35, 0.7, -0.4, 0.45, 1.3, 0.4, hex(0x8a6a3e)); g.box(-0.3, 1.3, -0.3, 0.3, 1.36, 0.3, hex(0xf08a1c)); });
+    mk('cone', 0.25, 0.5, 0.99, g => { g.cbox(0, 0, 0, 0.4, 0.04, 0.4, [0.15, 0.15, 0.15]); g.cyl(0, 0.04, 0, 0.16, 0.03, 0.6, 7, hex(0xf06a1c)); }, { solid: false });
+    mk('barrier', 1.0, 2, 0.93, g => { for (let k = 0; k < 4; k++) g.box(-1 + k * 0.5, 0.6, -0.04, -0.5 + k * 0.5, 0.95, 0.04, k % 2 ? hex(0xf2ede4) : hex(0xc1272d), { bottom: true, botShade: 1 }); for (const a of [-0.9, 0.9]) g.cbox(a, 0, 0, 0.08, 0.6, 0.5, metal); });
+    mk('tyres', 0.55, 2, 0.94, g => { for (let k = 0; k < 4; k++) g.cyl((k % 2) * 0.06, k * 0.24, 0, 0.42, 0.42, 0.22, 9, [0.12, 0.12, 0.13]); });
+    mk('caleche', 1.5, 1e9, 1, g => {
+      const gr = hex(0x1f6a3f), bl = [0.12, 0.12, 0.12], br = hex(0x6b4226);
+      g.box(-0.75, 0.75, -1.5, 0.75, 1.3, 0.6, gr, { bottom: true }); g.box(-0.75, 1.3, -1.5, 0.75, 1.8, -1.2, gr); g.box(-0.7, 1.15, -1.1, 0.7, 1.4, -0.3, hex(0xb8322a));
+      g.box(-0.8, 2.35, -1.6, 0.8, 2.45, 0.2, bl, { bottom: true, botShade: 1 }); for (const a of [-0.75, 0.75]) for (const b of [-1.5, 0.1]) g.cyl(a, 1.3, b, 0.03, 0.03, 1.05, 4, bl, { cap: false });
+      g.box(-0.6, 1.3, 0.6, 0.6, 1.7, 1.0, gr, { bottom: true });
+      for (const a of [-0.85, 0.85]) { g.cylX(a, 0.62, -0.9, 0.62, 0.07, 10, bl, hex(0xd9a02a)); g.cylX(a, 0.45, 0.6, 0.45, 0.07, 10, bl, hex(0xd9a02a)); }
+      for (const a of [-0.5, 0.5]) g.box(a - 0.03, 0.9, 1.0, a + 0.03, 0.96, 3.1, br, { bottom: true });
+      // horse
+      g.box(-0.3, 1.0, 1.9, 0.3, 1.65, 3.5, br, { bottom: true }); g.box(-0.2, 1.4, 3.3, 0.2, 2.2, 3.75, br, { bottom: true }); g.box(-0.16, 1.9, 3.6, 0.16, 2.25, 4.25, br, { bottom: true });
+      for (const a of [-0.22, 0.22]) for (const b of [2.05, 3.3]) g.box(a - 0.08, 0, b - 0.08, a + 0.08, 1.0, b + 0.08, mul(br, 0.85));
+      g.box(-0.05, 1.3, 1.75, 0.05, 1.7, 1.9, [0.1, 0.08, 0.06]);
+    }, { r2: [0, 2.9, 0.8] });
+    mk('camel', 1.0, 1e9, 1, g => {
+      const c = hex(0xc9a36a), d = mul(c, 0.85);
+      g.box(-0.4, 1.4, -1.0, 0.4, 2.1, 1.0, c, { bottom: true }); g.pyramid(-0.35, 2.1, -0.5, 0.35, 0.5, 0.55, c);
+      g.box(-0.18, 1.9, 0.9, 0.18, 3.0, 1.3, c, { bottom: true }); g.box(-0.16, 2.8, 1.1, 0.16, 3.15, 1.85, c, { bottom: true });
+      for (const a of [-0.28, 0.28]) for (const b of [-0.8, 0.8]) g.box(a - 0.09, 0, b - 0.09, a + 0.09, 1.4, b + 0.09, d);
+      g.box(-0.42, 2.0, -0.45, 0.42, 2.14, 0.45, hex(0xb8322a), { botShade: 1 });
+    });
+    return D;
+  }
+
+  const P = G.props = { list: [], grid: [], defs: null, debris: [] };
+  G.buildProps = function (scene) {
+    const D = P.defs = defs();
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    for (let q = 0; q < N * N; q++) P.grid[q] = null;
+    const byType = {};
+    for (const p of G.propList) (byType[p.type] = byType[p.type] || []).push(p);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), cc = new THREE.Color();
+    P.meshes = {};
+    for (const type in byType) {
+      const d = D[type]; if (!d) { console.warn('unknown prop', type); continue; }
+      const list = byType[type], im = new THREE.InstancedMesh(d.geo, mat, list.length);
+      im.frustumCulled = false; im.castShadow = true; im.receiveShadow = false;
+      list.forEach((p, n) => {
+        p.y = G.map.groundY(p.x, p.z);
+        e.set(0, p.rot, 0); q.setFromEuler(e); v.set(p.x, p.y, p.z); sc.set(p.s, p.s, p.s); m4.compose(v, q, sc); im.setMatrixAt(n, m4);
+        if (d.tints) { const t = hex(d.tints[Math.floor(hash(p.x | 0, p.z | 0, 77) * d.tints.length)]); cc.setRGB(t[0], t[1], t[2]); } else cc.setRGB(1, 1, 1);
+        im.setColorAt(n, cc);
+        p.n = n; p.mesh = im; p.def = d; p.alive = true; p.r = d.r * p.s;
+        const ci = G.toCell(p.x), cj = G.toCell(p.z);
+        if (G.map.inb(ci, cj)) { const k = G.map.idx(ci, cj); (P.grid[k] = P.grid[k] || []).push(p); }
+        if (d.glow) { const s = Math.sin(p.rot), c = Math.cos(p.rot); p.lamp = G.lamps.length; G.lamps.push([p.x + d.glow[0] * c + d.glow[2] * s, p.y + d.glow[1], p.z - d.glow[0] * s + d.glow[2] * c, type === 'lamp' ? 0 : 2]); }
+        if (d.r2) { const s = Math.sin(p.rot), c = Math.cos(p.rot); p.x2 = p.x + d.r2[1] * s; p.z2 = p.z + d.r2[1] * c; p.rr2 = d.r2[2]; }
+        P.list.push(p);
+      });
+      scene.add(im); P.meshes[type] = im;
+    }
+    // debris pool
+    for (let k = 0; k < 20; k++) { const m = new THREE.Mesh(D.crate.geo, mat); m.visible = false; m.castShadow = true; scene.add(m); P.debris.push({ m, life: 0, vx: 0, vy: 0, vz: 0, wx: 0, wz: 0, wy: 0 }); }
+  };
+  // visit props near a point
+  P.near = function (x, z, r, fn) {
+    const i0 = G.toCell(x - r - 3), i1 = G.toCell(x + r + 3), j0 = G.toCell(z - r - 3), j1 = G.toCell(z + r + 3);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      if (!G.map.inb(i, j)) continue; const l = P.grid[G.map.idx(i, j)]; if (!l) continue;
+      for (let k = 0; k < l.length; k++) { const p = l[k]; if (p.alive) fn(p); }
+    }
+  };
+  const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+  P.smash = function (p, vx, vz) {
+    if (!p.alive) return;
+    p.alive = false; p.mesh.setMatrixAt(p.n, ZERO); p.mesh.instanceMatrix.needsUpdate = true;
+    if (p.lamp !== undefined && G.killGlow) G.killGlow(p.lamp);
+    let d = P.debris[0]; for (const o of P.debris) { if (o.life <= 0) { d = o; break; } if (o.life < d.life) d = o; }
+    d.m.geometry = p.def.geo; d.m.visible = true; d.m.position.set(p.x, p.y + 0.05, p.z); d.m.rotation.set(0, p.rot, 0); d.m.scale.setScalar(p.s);
+    const sp = Math.hypot(vx, vz);
+    d.vx = vx * 0.75 + (Math.random() - 0.5) * 2; d.vz = vz * 0.75 + (Math.random() - 0.5) * 2; d.vy = 2.5 + Math.min(sp, 25) * 0.22;
+    d.wx = (Math.random() - 0.5) * 7; d.wz = (Math.random() - 0.5) * 7; d.wy = (Math.random() - 0.5) * 4; d.life = 6; d.h = p.type === 'lamp' ? 0.2 : 0.3;
+    if (G.audio) G.audio.crash(Math.min(1, 0.25 + sp / 40), p.x, p.z, p.type === 'lamp' || p.type === 'barrier' ? 1 : 2);
+    if (G.fx) G.fx.burst(p.x, p.y + 1, p.z, p.type === 'juice' ? [0.95, 0.55, 0.1] : [0.75, 0.68, 0.58], 8, 3);
+  };
+  P.update = function (dt) {
+    for (const d of P.debris) {
+      if (d.life <= 0) continue;
+      d.life -= dt;
+      const m = d.m; d.vy -= 18 * dt;
+      m.position.x += d.vx * dt; m.position.y += d.vy * dt; m.position.z += d.vz * dt;
+      m.rotation.x += d.wx * dt; m.rotation.z += d.wz * dt; m.rotation.y += d.wy * dt;
+      if (m.position.y < d.h) { m.position.y = d.h; if (d.vy < -2) { d.vy = -d.vy * 0.3; d.wx *= 0.5; d.wz *= 0.5; } else { d.vy = 0; d.wx = 0; d.wz = 0; d.wy *= 0.8; } d.vx *= 0.8; d.vz *= 0.8; }
+      if (d.life < 1) m.scale.multiplyScalar(Math.max(0, 1 - dt * 3));
+      if (d.life <= 0) m.visible = false;
+    }
+  };
+})(window.G);
