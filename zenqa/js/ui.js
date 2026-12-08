@@ -115,7 +115,7 @@
   const PEDK = [0.5, 1, 2.2, 4];
   ui.set = { ped: 1, foot: false, voice: true, station: 0 };
   try { const o = JSON.parse(localStorage.getItem('zenqa-settings') || 'null'); if (o) Object.assign(ui.set, o); } catch (e) { }
-  ui.applySettings = function () { G.traffic.pedDensity = PEDK[ui.set.ped] || 1; if (G.audio) G.audio.everywhere = !!ui.set.foot; if (G.extras) G.extras.voice = !!ui.set.voice; };
+  ui.applySettings = function () { G.traffic.pedDensity = PEDK[ui.set.ped] || 1; if (G.audio) G.audio.everywhere = !!ui.set.foot; if (G.extras) G.extras.voice = !!ui.set.voice; if (G.audio) G.audio.ambience = !!ui.set.voice; };
   ui.saveSettings = function () { if (G.audio) ui.set.station = G.audio.station; try { localStorage.setItem('zenqa-settings', JSON.stringify(ui.set)); } catch (e) { } };
   function refreshPause() {
     for (const b of $('q-seg').children) b.classList.toggle('on', +b.dataset.q === game.quality);
@@ -186,7 +186,7 @@
     $('q-seg').addEventListener('click', e => { const q = e.target.dataset.q; if (q === undefined) return; game.autoQ = false; game.setQuality(+q); refreshPause(); });
     $('p-seg').addEventListener('click', e => { const q = e.target.dataset.p; if (q === undefined) return; ui.set.ped = +q; ui.applySettings(); ui.saveSettings(); refreshPause(); });
     $('m-seg').addEventListener('click', e => { const q = e.target.dataset.m; if (q === undefined) return; ui.set.foot = q === '1'; ui.applySettings(); ui.saveSettings(); refreshPause(); });
-    $('v-seg').addEventListener('click', e => { const q = e.target.dataset.v; if (q === undefined) return; ui.set.voice = q === '1'; ui.applySettings(); ui.saveSettings(); refreshPause(); if (ui.set.voice && G.extras) { if (G.extras.hasVoice()) G.extras.speak('السلام عليكم، مرحبا بيك فمراكش', 1, 1, true); else hud.toast('No Arabic voice on this device', 'Darija stays as text bubbles'); } });
+    $('v-seg').addEventListener('click', e => { const q = e.target.dataset.v; if (q === undefined) return; ui.set.voice = q === '1'; ui.applySettings(); ui.saveSettings(); refreshPause(); if (ui.set.voice && G.audio && G.VOX && G.VOX.amb) G.audio.voice('voices/' + G.VOX.amb[0] + '.mp3', G.player.x, G.player.z, 1, 1.3); });
     $('s-seg').addEventListener('click', e => { const q = e.target.dataset.s; if (q === undefined || !G.audio) return; if (q === '2') G.audio.nextTrack(); else if (q !== '0') G.audio.setStation(G.audio.station + (+q), true); ui.saveSettings(); refreshPause(); });
     $('vol').addEventListener('input', e => { if (G.audio) G.audio.setVol(e.target.value / 100); });
     addEventListener('blur', () => { if (game.state === 'play') ui.pause(true); });

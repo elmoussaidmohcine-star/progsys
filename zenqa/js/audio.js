@@ -96,7 +96,42 @@
     const v = G.clamp(vol * A.vol, 0, 1); if (Math.abs(el.volume - v) > 0.01) el.volume = v;
   }
   // browsers only let audio start from a click or key press: bless the player element then
-  A.bless = function () { ensureEl(); if (cur < 0 && !el.src) { el.src = LISTS[0][0][0]; el.volume = 0; const p = el.play(); if (p && p.then) p.then(() => { if (cur < 0) el.pause(); }).catch(() => { }); } };
+  A.bless = function () { if (!ab) { ab = A._ab = new Audio(); ab.loop = true; ab.preload = 'auto'; ab.volume = 0; ab.src = AMB.street; const p = ab.play(); if (p && p.then) p.then(() => { if (!abCur) ab.pause(); }).catch(() => { }); } ensureEl(); if (cur < 0 && !el.src) { el.src = LISTS[0][0][0]; el.volume = 0; const p = el.play(); if (p && p.then) p.then(() => { if (cur < 0) el.pause(); }).catch(() => { }); } };
+  // --- real voices: short recordings placed in space (pan + distance)
+  const vbuf = {}; let vact = 0;
+  A.voice = function (url, x, z, rate, k) {
+    if (!ctx || ctx.state !== 'running' || vact >= 4) return;
+    const pl = G.player, d = G.dist(x, z, pl.x, pl.z), a = G.clamp(1 - d / 36, 0, 1) * (k || 1); if (a < 0.04) return;
+    let pan = 0; if (d > 0.5 && G.camera) { G.camera.getWorldDirection(vd); const fl = Math.hypot(vd.x, vd.z) || 1; pan = G.clamp(((x - pl.x) * -vd.z + (z - pl.z) * vd.x) / (fl * d), -1, 1) * 0.75; }
+    const c = vbuf[url];
+    if (c === 1) return;
+    if (c === 2) { try { const e = new Audio(url); e.volume = G.clamp(a * A.vol, 0, 1); e.playbackRate = rate || 1; vact++; e.onended = e.onerror = () => { vact--; }; const p = e.play(); if (p && p.catch) p.catch(() => { vact--; }); } catch (e) { } return; }
+    const go = b => { try { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = rate || 1; g.gain.value = a * 1.5; s.connect(g); if (ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = pan; g.connect(pn); pn.connect(master); } else g.connect(master); vact++; s.onended = () => { vact--; }; s.start(); } catch (e) { } };
+    if (c) return go(c);
+    vbuf[url] = 1;
+    fetch(url).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(ab => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej))).then(b => { vbuf[url] = b; go(b); }).catch(() => { vbuf[url] = 2; });
+  };
+  const vd = new THREE.Vector3();
+  // --- real street ambience recorded in Marrakech, chosen by district
+  const AMB = { jemaa: 'voices/amb_jemaa.mp3', market: 'voices/amb_market.mp3', street: 'voices/amb_street.mp3' };
+  let ab = null, abCur = '', abVol = 0;
+  A.ambience = true;
+  function ambience(dt, on) {
+    if (!ab) return;
+    const pl = G.player, Z = G.Z, z = G.map.zoneAt(pl.x, pl.z);
+    let want = '', k = 0;
+    if (on && A.ambience) {
+      if (z === Z.JEMAA || z === Z.KOUTOUBIA) { want = 'jemaa'; k = 0.6; } else if (z === Z.MEDINA || z === Z.SOUK || z === Z.KASBAH) { want = 'market'; k = 0.55; } else if (z === Z.GUELIZ || z === Z.HIVERNAGE || z === Z.INDUSTRIAL) { want = 'street'; k = 0.4; }
+      if (pl.veh) k *= 0.45;
+      const h = G.game.hour; if (h < 6 || h > 23) k *= 0.35;
+    }
+    const target = want === abCur ? k : 0;
+    abVol = G.damp(abVol, target, 2.2, dt);
+    if (want !== abCur && abVol < 0.03) { abCur = want; if (want) { ab.src = AMB[want]; ab.addEventListener('loadedmetadata', () => { try { ab.currentTime = Math.random() * Math.max(0, (ab.duration || 60) - 30); } catch (e) { } }, { once: true }); const p = ab.play(); if (p && p.catch) p.catch(() => { }); } else ab.pause(); }
+    else if (abCur && ab.paused && on) { const p = ab.play(); if (p && p.catch) p.catch(() => { }); }
+    const v = G.clamp(abVol * A.vol, 0, 1); if (Math.abs(ab.volume - v) > 0.01) ab.volume = v;
+    if (!on && abVol < 0.02 && !ab.paused) ab.pause();
+  }
   A.update = function (dt, paused) {
     if (!ctx) return;
     const pl = G.player, v = pl.veh, play = G.game.state === 'play' || G.game.state === 'cut', t = ctx.currentTime;
@@ -119,5 +154,6 @@
       else if (!v) { const d = G.dist(pl.x, pl.z, 200, -100); if (d < 130) { si = 0; mg = 0.75 * (1 - d / 130); } }
     }
     radio(si, mg);
+    ambience(dt, play && !paused);
   };
 })(window.G);

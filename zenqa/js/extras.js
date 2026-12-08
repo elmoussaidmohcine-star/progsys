@@ -160,80 +160,41 @@
     }
   };
   // ---------------------------------------------------------------- Darija street talk
-  // each line: latin Darija shown in the bubble | Arabic script for the (optional) device voice
-  const BARK = {
-    amb: ['Salam a khouya!|السلام أ خويا', 'Labas 3lik?|لاباس عليك؟', 'Fin ghadi a sahbi?|فين غادي أ صاحبي؟', 'Skhoun l-hal l-youm!|سخون الحال اليوم', 'Yallah, zid!|يالله زيد', 'Bchhal hadi?|بشحال هادي؟', 'Wa fin a l-3chir!|وا فين أ العشير', 'Lah y3awn.|الله يعاون', 'Atay b na3na3, a zin!|أتاي بالنعناع أ الزين', 'Ghali bzaf!|غالي بزاف', 'Balak! Balak!|بالاك بالاك', 'Sir, Lah yster.|سير الله يستر', 'Kolchi mzyan, hamdoullah.|كلشي مزيان الحمد لله', 'Ach had z-zham!|آش هاد الزحام', 'Ma3lich, daba nji.|ماعليش دابا نجي', 'Wakha a sidi.|واخا أ سيدي', 'Chouf chouf!|شوف شوف', 'Lbarh kan l-match zwin.|البارح كان الماتش زوين', 'Bghit ghir qhiwa.|بغيت غير قهيوة', 'Tbarkellah 3lik!|تبارك الله عليك', 'Safi, nmchiw.|صافي نمشيو', 'Mrrakch zwina, walakin skhouna!|مراكش زوينة ولكن سخونة'],
-    flee: ['Wili wili!|ويلي ويلي', 'Hrbo! Hrbo!|هربو هربو', '3ta9o rrouh!|عتقو الروح', 'Ya latif!|يا لطيف', 'Fin l-boulis?!|فين البوليس؟', 'A 3ibad Llah!|أ عباد الله', 'Mchi, mchi!|مشي مشي'],
-    hurt: ['Ay! Mal had l-hmar?|آي، مال هاد الحمار؟', 'Wach hmaqti?!|واش حماقتي؟', 'Ay ay ay, dhri!|آي آي آي ضهري', 'Lah ykhalik, baraka!|الله يخليك باراكا', 'Ghadi n3iyet l-boulis!|غادي نعيط للبوليس', 'Hchouma 3lik!|حشومة عليك'],
-    jack: ['Tomobilti! Chffar!|طوموبيلتي، شفار', 'Rje3 a wld l-hram!|رجع أ ولد الحرام', 'Wa l-chffar! Chddouh!|وا الشفار، شدوه', 'Rah ba9i ma khlesstha!|راه باقي ما خلصتها'],
-    cop: ['Wqef! Boulis!|وقف، بوليس', 'Hbes tomobil!|حبس الطوموبيل', 'Yddik l-fouq!|يديك لفوق', 'Ma tharrekch!|ما تحركش', 'Ghadi tkhless ghali!|غادي تخلص غالي'],
-    crash: ['Chouf qddamek!|شوف قدامك', 'Wach 3ma?!|واش عمى؟', 'Fin t3llemti tsoug?|فين تعلمتي تسوق؟', 'Tomobilti jdida a sahbi!|طوموبيلتي جديدة أ صاحبي', 'Zid a sidi, zid!|زيد أ سيدي زيد']
-  };
-  const BUB = [], bv = new THREE.Vector3();
-  let ambT = 3, copT = 2, crashT = 0, arVoice = null, voiceT = 0;
+  // real recordings of Moroccan speakers (Lingua Libre, see voices/CREDITS.md), played in space around the player
+  const VOX = G.VOX || {};
+  let ambT = 2, copT = 2, crashT = 0;
   X.voice = true;
-  function findVoice() { try { const vs = speechSynthesis.getVoices(); arVoice = vs.find(v => /^ar[-_]MA/i.test(v.lang)) || vs.find(v => /^ar/i.test(v.lang)) || null; } catch (e) { arVoice = null; } return arVoice; }
-  try { if (window.speechSynthesis) { findVoice(); speechSynthesis.addEventListener('voiceschanged', findVoice); } } catch (e) { }
-  X.hasVoice = () => !!(arVoice || findVoice());
-  X.speak = function (ar, pitch, vol, force) {
-    if (!X.voice || !ar || !X.hasVoice()) return;
-    try {
-      if (speechSynthesis.speaking || speechSynthesis.pending) { if (!force) return; speechSynthesis.cancel(); }
-      const u = new SpeechSynthesisUtterance(ar); u.voice = arVoice; u.lang = arVoice.lang; u.pitch = pitch || 1; u.rate = 1.08; u.volume = G.clamp((vol === undefined ? 1 : vol) * (G.audio ? G.audio.vol : 0.8), 0, 1);
-      speechSynthesis.speak(u); voiceT = 1.5;
-    } catch (e) { }
-  };
   X.bark = function (p, cat, force) {
-    if (!X.bubRoot || !p || (p.sayT > 0 && !force)) return;
-    const pl = G.player, d = G.dist(p.x, p.z, pl.x, pl.z); if (d > 42) return;
-    let b = BUB.find(o => o.t <= 0); if (!b) { if (!force) return; b = BUB[0]; }
-    const L = BARK[cat], q = L[(Math.random() * L.length) | 0].split('|');
-    b.p = p; b.t = 2.6; b.el.textContent = q[0]; b.el.className = 'zb ' + cat; p.sayT = 5;
-    if (p.vp === undefined) p.vp = 0.7 + Math.random() * 0.9;
-    if (d < 26 && (force || voiceT <= 0)) X.speak(q[1], p.vp, 1 - d / 34, false);
+    if (!X.voice || !G.audio || !G.audio.voice || !p || (p.sayT > 0 && !force)) return;
+    const L = VOX[cat]; if (!L || !L.length) return;
+    const pl = G.player; if (G.dist(p.x, p.z, pl.x, pl.z) > 40) return;
+    if (p.vp === undefined) p.vp = 0.93 + Math.random() * 0.16;
+    p.sayT = 4 + Math.random() * 3;
+    G.audio.voice('voices/' + L[(Math.random() * L.length) | 0] + '.mp3', p.x, p.z, p.vp, force ? 1.3 : 1);
   };
   X.jacked = function (v) { let best = null, bd = 9; for (const p of P.list) { if (p.kind === 'player' || p.npc || p.state === 'dead') continue; const d = G.dist(p.x, p.z, v.x, v.z); if (d < bd) { bd = d; best = p; } } if (best) X.bark(best, best.kind === 'cop' ? 'cop' : 'jack', true); };
   function initTalk() {
-    if (X.bubRoot) return;
-    const st = document.createElement('style');
-    st.textContent = '.zb{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:5px 11px 6px;border-radius:13px;background:rgba(253,246,232,.94);color:#1b1730;font:600 14px/1.2 Alexandria,system-ui,sans-serif;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.35);opacity:0;transition:opacity .18s;will-change:transform}.zb:after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:rgba(253,246,232,.94)}.zb.flee,.zb.hurt,.zb.jack,.zb.crash{background:rgba(214,74,52,.95);color:#fff}.zb.flee:after,.zb.hurt:after,.zb.jack:after,.zb.crash:after{border-top-color:rgba(214,74,52,.95)}.zb.cop{background:rgba(31,60,160,.96);color:#fff}.zb.cop:after{border-top-color:rgba(31,60,160,.96)}';
-    document.head.appendChild(st);
-    X.bubRoot = document.createElement('div'); X.bubRoot.style.cssText = 'position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:3';
-    document.body.appendChild(X.bubRoot);
-    for (let k = 0; k < 7; k++) { const el = document.createElement('div'); el.className = 'zb'; X.bubRoot.appendChild(el); BUB.push({ el, t: 0, p: null }); }
-    // reactions
+    if (X.talkOn) return; X.talkOn = true;
     const scare0 = P.scare; P.scare = function (x, z, r, strong) { scare0(x, z, r, strong); let n = 0; for (const p of P.list) { if (n >= 2) break; if (p.kind === 'civ' && p.state === 'flee' && !p.npc && G.dist(p.x, p.z, x, z) < r && Math.random() < 0.5) { X.bark(p, 'flee'); n++; } } };
     const hurt0 = G.onPedHurt; G.onPedHurt = function (p, dmg, by) { if (hurt0) hurt0(p, dmg, by); if (p.kind !== 'player' && p.hp > 0 && by === G.player) X.bark(p, p.kind === 'cop' ? 'cop' : 'hurt', true); };
     const imp0 = G.onVehicleImpact; G.onVehicleImpact = function (v, imp, other) { if (imp0) imp0(v, imp, other); if (crashT <= 0 && imp > 3 && other && other.ai && other.ai.mode === 'traffic' && v.driver === 'player') { crashT = 2.5; X.bark(other, 'crash', true); } };
   }
   function talk(dt) {
-    const pl = G.player; voiceT -= dt; crashT -= dt;
+    const pl = G.player; crashT -= dt;
     for (const p of P.list) if (p.sayT > 0) p.sayT -= dt;
     for (const v of V.list) if (v.sayT > 0) v.sayT -= dt;
     ambT -= dt;
     if (ambT <= 0) {
-      ambT = 1.1 + Math.random() * 2.2; let n = 0, pick = null;
-      for (const p of P.list) { if (p.kind !== 'civ' || p.npc || p.veh || p.state === 'dead' || p.state === 'down' || p.state === 'flee' || p.sayT > 0) continue; if (G.dist(p.x, p.z, pl.x, pl.z) > 24) continue; n++; if (Math.random() * n < 1) pick = p; }
+      let n = 0, pick = null;
+      for (const p of P.list) { if (p.kind !== 'civ' || p.npc || p.veh || p.state === 'dead' || p.state === 'down' || p.state === 'flee' || p.sayT > 0) continue; if (G.dist(p.x, p.z, pl.x, pl.z) > 22) continue; n++; if (Math.random() * n < 1) pick = p; }
+      ambT = (0.5 + Math.random() * 1.6) * (n > 8 ? 0.6 : n > 3 ? 1 : 1.8) * (pl.veh ? 2 : 1);
       if (pick) X.bark(pick, 'amb');
     }
     copT -= dt;
     if (copT <= 0 && POL.heat > 0) { copT = 2.5 + Math.random() * 2; for (const p of P.list) if (p.kind === 'cop' && !p.veh && p.state !== 'dead' && p.state !== 'down' && G.dist(p.x, p.z, pl.x, pl.z) < 32) { X.bark(p, 'cop'); break; } }
   }
-  function bubbles(dt) {
-    const w = innerWidth, h = innerHeight, show = game.state === 'play';
-    for (const b of BUB) {
-      if (b.t <= 0) continue; b.t -= dt; const p = b.p;
-      const gone = !show || b.t <= 0 || p.gone || (p.kind && p.state === 'dead');
-      if (gone) { b.t = 0; b.el.style.opacity = 0; continue; }
-      bv.set(p.x, (p.y || 0) + (p.def ? p.def.H + 0.6 : 2.05), p.z).project(G.camera);
-      if (bv.z > 1 || bv.z < -1) { b.el.style.opacity = 0; continue; }
-      b.el.style.opacity = b.t < 0.3 ? b.t / 0.3 : 1;
-      b.el.style.transform = 'translate(' + ((bv.x * 0.5 + 0.5) * w).toFixed(1) + 'px,' + ((-bv.y * 0.5 + 0.5) * h).toFixed(1) + 'px) translate(-50%,-100%)';
-    }
-  }
   X.frame = function (dt) {
     const pl = G.player, play = game.state === 'play';
-    bubbles(dt);
     for (let k = X.tracers.length - 1; k >= 0; k--) { const t = X.tracers[k]; for (let q = 1; q <= 7; q++) { const f = q / 7.5; G.fx.light(t.x0 + (t.x1 - t.x0) * f, t.y0 + (t.y1 - t.y0) * f, t.z0 + (t.z1 - t.z0) * f, 1, 0.85, 0.45, 0.8, 0.28); } G.fx.light(t.x0, t.y0, t.z0, 1, 0.8, 0.4, 1, 1.3); t.t -= dt; if (t.t <= 0) X.tracers.splice(k, 1); }
     const armed = play && pl.aim && !pl.hide;
     X.gun.visible = !!armed; X.cross.style.display = armed ? 'block' : 'none';
