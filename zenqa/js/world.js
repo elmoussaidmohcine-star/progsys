@@ -493,35 +493,13 @@
 
   // ---------------------------------------------------------------- instanced vegetation
   function buildVegetation(scene) {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    const TA = G.buildTreeAssets(), mat = TA.mat;
     G.vegMat = mat;
-    // palm
-    const gp = new G.GB(false);
-    const trunk = [0.52, 0.4, 0.28], frond = [0.22, 0.42, 0.16], frond2 = [0.3, 0.5, 0.2];
-    let lean = 0; const Hh = 8.5;
-    for (let s = 0; s < 3; s++) { const y0 = s * Hh / 3, r0 = 0.3 - s * 0.045; gp.cyl(lean, y0, 0, r0, r0 - 0.045, Hh / 3, 5, mul(trunk, 0.85 + (s % 2) * 0.2), { cap: false }); lean += 0.12 * (s + 1) * 0.5; }
-    const tx = lean - 0.12;
-    for (let f = 0; f < 7; f++) {
-      const a = f / 7 * 6.283 + (f % 2) * 0.2, ca = Math.cos(a), sa = Math.sin(a), px = -sa, pz = ca, w = 0.62;
-      const p = (d, y, ww) => [[tx + ca * d + px * ww, Hh + y, sa * d + pz * ww], [tx + ca * d - px * ww, Hh + y, sa * d - pz * ww]];
-      const a0 = p(0.1, 0, w * 0.5), a1 = p(1.6, 0.9 - (f % 3) * 0.2, w), a2 = p(3.1, 0.2 - (f % 3) * 0.3, w * 0.8), a3 = p(4.2, -1.3 - (f % 2) * 0.5, 0.05);
-      gp.quad(a0[0], a0[1], a1[1], a1[0], f % 2 ? frond : frond2, null, [0, 1, 0]);
-      gp.quad(a1[0], a1[1], a2[1], a2[0], f % 2 ? frond2 : frond, null, [0, 1, 0]);
-      gp.quad(a2[0], a2[1], a3[1], a3[0], f % 2 ? frond : frond2, null, [0, 1, 0]);
-    }
-    // round tree (olive / orange)
-    const gt = new G.GB(false);
-    gt.cyl(0, 0, 0, 0.2, 0.14, 2.0, 4, [0.36, 0.27, 0.2], { cap: false });
-    gt.sphere(0, 3.0, 0, 2.0, 5, 1, [1, 1, 1], false, 0.78); gt.cyl(1.1, 1.9, 0.6, 1.0, 0.0, 1.5, 4, [0.88, 0.88, 0.88]);
-    const gc = new G.GB(false);
-    gc.cyl(0, 0, 0, 0.16, 0.16, 0.8, 5, [0.36, 0.27, 0.2], { cap: false }); gc.cyl(0, 0.7, 0, 1.0, 0.0, 7.5, 7, [0.16, 0.3, 0.18]); gc.cyl(0, 0.7, 0, 1.0, 0.6, 0.01, 7, [0.14, 0.26, 0.16]);
-    const gb = new G.GB(false);
-    gb.sphere(0, 0.45, 0, 1.0, 5, 1, [1, 1, 1], false, 0.7);
     const kinds = {
-      palm: { geo: gp.build(), tint: () => [1, 1, 1] },
-      tree: { geo: gt.build(), tint: k => k === 1 ? [0.2, 0.42, 0.18] : [0.42, 0.5, 0.32] },
-      cypress: { geo: gc.build(), tint: () => [1, 1, 1] },
-      bush: { geo: gb.build(), tint: k => k === 3 ? [0.85, 0.16, 0.5] : k === 2 ? [0.2, 0.42, 0.18] : k === 1 ? [0.5, 0.52, 0.3] : [0.3, 0.5, 0.24] }
+      palm: { geo: TA.palm, tint: () => [1, 1, 1] },
+      tree: { geo: TA.tree, tint: k => k === 1 ? [0.2, 0.42, 0.18] : [0.42, 0.5, 0.32] },
+      cypress: { geo: TA.cypress, tint: () => [1, 1, 1] },
+      bush: { geo: TA.bush, tint: k => k === 3 ? [0.85, 0.16, 0.5] : k === 2 ? [0.2, 0.42, 0.18] : k === 1 ? [0.5, 0.52, 0.3] : [0.3, 0.5, 0.24] }
     };
     const SECT = 6, sz = G.HALF * 2 / SECT;
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), cc = new THREE.Color();
@@ -547,7 +525,7 @@
           rad = Math.max(rad, Math.hypot(it[0] - mx, it[1] - mz));
         });
         geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(mx, 5, mz), rad + 14);
-        im.castShadow = true; im.receiveShadow = false; im.matrixAutoUpdate = false;
+        im.castShadow = true; im.receiveShadow = false; im.matrixAutoUpdate = false; im.customDepthMaterial = TA.depth;
         scene.add(im); G.vegMeshes.push(im);
       }
     }
@@ -556,9 +534,9 @@
   // ---------------------------------------------------------------- entry point
   G.buildWorld = function (scene) {
     // base desert plane reaching the horizon
-    const base = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshLambertMaterial({ color: new THREE.Color(P.sand[0], P.sand[1], P.sand[2]), map: G.mats.ground.m.map.clone() }));
+    const base = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000, 48, 48), new THREE.MeshLambertMaterial({ color: new THREE.Color(P.sand[0], P.sand[1], P.sand[2]), map: G.mats.ground.m.map.clone() }));
     base.material.map.repeat.set(1125, 1125); base.material.map.needsUpdate = true;
-    base.rotation.x = -Math.PI / 2; base.position.y = -0.03; base.receiveShadow = true; scene.add(base);
+    base.rotation.x = -Math.PI / 2; base.position.y = -0.35; base.receiveShadow = true; scene.add(base);
     buildGround(); buildMarkings(); buildLots(); buildRamparts(); buildSouk();
     G.buildLandmarks(scene);
     // world edge

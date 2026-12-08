@@ -132,6 +132,7 @@
     if (p.sit) { la = lb = -1.35; ka = kb = 1.45; aa = ab = -0.95; ea = eb = -0.5; tilt = 0.12; rootY = p.sitY || 0; lean = p.lean || 0; bob = 0; az = 0.14; }
     if (p.jump > 0) { la = -0.6; lb = 0.3; ka = 0.9; kb = 0.7; aa = -2.3; ab = -2.3; ea = eb = -0.3; }
     if (p.punchT > 0) { const f = Math.sin(clamp(p.punchT / 0.3, 0, 1) * Math.PI); ab = -1.55 * f; eb = -1.2 * (1 - f) - 0.05; aa = -0.5; ea = -1.6; tilt += 0.12 * f; }
+    if (p.aim) { ab = -1.5; eb = -0.06; tilt *= 0.5; }
     if (p.handsUp) { aa = ab = Math.PI * 0.92; ea = eb = 0.25; }
     if (p.state === 'flee' && !p.handsUp) { aa *= 1.3; ab *= 1.3; }
     if (down) { tilt = -Math.PI / 2 * clamp(p.tilt, 0, 1); la = 0.15; lb = -0.25; ka = 0.3; kb = 0.1; aa = -0.6; ab = 0.5; ea = eb = -0.4; az = 0.55; bob = 0; rootY = 0.13 * clamp(p.tilt, 0, 1); }

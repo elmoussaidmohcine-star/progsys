@@ -94,7 +94,7 @@
     pl.state = 'idle';
     // punch
     if (pl.punchT > 0) pl.punchT -= dt;
-    if ((I.anyHit('Mouse0', 'KeyK', 'ControlLeft') || I.touch.btn.punchHit) && pl.punchT <= 0) {
+    if (!pl.aim && (I.anyHit('Mouse0', 'KeyK', 'ControlLeft') || I.touch.btn.punchHit) && pl.punchT <= 0) {
       I.touch.btn.punchHit = false; pl.punchT = 0.34;
       const hx = pl.x + Math.sin(pl.th) * 0.9, hz = pl.z + Math.cos(pl.th) * 0.9;
       let hit = null, bd = 1.25;
@@ -112,7 +112,7 @@
   }
   function playerDrive(dt) {
     const v = pl.veh;
-    v.in.steer = I.x; v.in.thr = I.y; v.in.hb = I.any('Space') || !!I.touch.btn.hb;
+    v.in.steer = -I.x; v.in.thr = I.y; v.in.hb = I.any('Space') || !!I.touch.btn.hb;
     if (v.disabled || v.wreck) { v.in.thr = 0; }
     pl.x = v.x; pl.z = v.z; pl.y = v.y; pl.th = v.th; pl.vx = v.vx; pl.vz = v.vz; pl.speed = 0;
     if (v.def.bike) { pl.sit = true; pl.hide = false; pl.x = v.x - Math.sin(v.th) * 0.25; pl.z = v.z - Math.cos(v.th) * 0.25; pl.sitY = v.def.key === 'trike' ? -0.08 : -0.1; pl.lean = v.roll; }
@@ -183,6 +183,7 @@
     } else {
       if (idle > 2.2 && pl.speed > 1 && pl.down <= 0) cam.yaw += G.angDiff(cam.yaw, pl.th) * Math.min(1, 1.1 * dt) * (Math.abs(G.angDiff(cam.yaw, pl.th)) > 2.5 ? 0.15 : 1);
       tx = pl.x; tz = pl.z; ty = pl.y + 1.55; dist = 4.4 * [1, 1.7, 0.7][cam.mode];
+      if (pl.aim) { tx -= Math.cos(cam.yaw) * 0.62; tz += Math.sin(cam.yaw) * 0.62; ty += 0.08; dist *= 0.72; }
     }
     dist *= cam.zoom;
     const cp = Math.cos(cam.pitch), spi = Math.sin(cam.pitch);
@@ -270,6 +271,7 @@
     B(M.poi.clinic.x, M.poi.clinic.z, 'clinic', 'Clinic'); B(M.poi.police.x, M.poi.police.z, 'police', 'Police');
     B(M.poi.juice.x, M.poi.juice.z, 'food', 'Food & juice');
     game.riadMk = MK.add(M.poi.riad.x, M.poi.riad.z, 1.3, 0x4ee0c8, { h: 2.0 }); B(M.poi.riad.x, M.poi.riad.z, 'home', 'Riad (save)');
+    if (G.extras) G.extras.reset();
     game.charms = [];
     CHARMS.forEach((c, k) => { if (game.flags['charm' + k]) return; let x = c[0], z = c[1]; if (G.col.resolve(x, z, 1.2, OUT)) { x = OUT.x; z = OUT.z; } const p = PK.add(x, z, 'charm', 0, () => { game.flags['charm' + k] = 1; const n = CHARMS.filter((q, i) => game.flags['charm' + i]).length; game.addCash(100); G.hud.toast('Khamsa charm ' + n + ' / ' + CHARMS.length, '+100 DH'); if (n === CHARMS.length) { game.addCash(5000); G.hud.banner('ALL CHARMS FOUND', 'Baraka! +5,000 DH', 'good'); } }); p.r = 1.8; });
   }
@@ -379,21 +381,21 @@
 
   // ---------------------------------------------------------------- save / load
   game.save = function () {
-    const s = { v: 1, cash: pl.cash, hour: game.hour, day: game.day, flags: game.flags, stats: game.stats, done: G.missions ? G.missions.done : [], quality: game.quality, vol: G.audio ? G.audio.vol : 0.8 };
+    const s = { v: 1, ammo: pl.ammo, cash: pl.cash, hour: game.hour, day: game.day, flags: game.flags, stats: game.stats, done: G.missions ? G.missions.done : [], quality: game.quality, vol: G.audio ? G.audio.vol : 0.8 };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { }
     game.snapshot = s; return s;
   };
   game.loadData = function () { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } };
   game.apply = function (s) {
     if (!s) return;
-    pl.cash = s.cash | 0; game.hour = s.hour || 8.5; game.day = s.day || 1; game.flags = s.flags || {}; Object.assign(game.stats, s.stats || {});
+    pl.cash = s.cash | 0; pl.ammo = s.ammo === undefined ? 24 : s.ammo; game.hour = s.hour || 8.5; game.day = s.day || 1; game.flags = s.flags || {}; Object.assign(game.stats, s.stats || {});
     if (G.missions) G.missions.done = s.done || [];
   };
 
   // ---------------------------------------------------------------- start / loop
   game.start = function (cont) {
     const s = cont ? (game.pending || game.loadData()) : null;
-    game.flags = {}; pl.cash = 250; game.hour = 8.5;
+    game.flags = {}; pl.cash = 250; pl.ammo = 24; game.hour = 8.5;
     if (s) game.apply(s); else if (G.missions) G.missions.done = [];
     for (const p of PK.list.slice()) PK.remove(p);
     for (const m of MK.list.slice()) MK.remove(m);
@@ -410,7 +412,7 @@
     readAxes();
     game.hour += dt / 60 * game.timeScale; if (game.hour >= 24) { game.hour -= 24; game.day++; }
     if (pl.inv > 0) pl.inv -= dt;
-    if (game.state === 'play') { if (pl.veh) playerDrive(dt); else playerFoot(dt); services(dt); }
+    if (game.state === 'play') { if (G.extras) G.extras.pre(dt); if (pl.veh) playerDrive(dt); else playerFoot(dt); services(dt); if (G.extras) G.extras.update(dt); }
     else if (game.state === 'cut') { if (pl.veh) { pl.veh.in.thr = 0; pl.veh.in.hb = true; } else if (pl.down > 0) playerFoot(dt); }
     TR.update(dt); POL.update(dt);
     for (let k = 0; k < V.list.length; k++) V.step(V.list[k], dt);
@@ -443,6 +445,7 @@
     for (let k = 0; k < P.list.length; k++) P.pose(P.list[k]); P.flush();
     if (!paused) { G.fx.update(dt); for (const mk of MK.list) { mk.mesh.material.uniforms.t.value = now; mk.mesh.rotation.y = now * 0.5; } }
     if (V.boom) { V.boom.t -= dt; G.fx.light(V.boom.x, V.boom.y, V.boom.z, 1, 0.7, 0.3, V.boom.t * 2, 26); if (V.boom.t <= 0) V.boom = null; }
+    if (G.extras) G.extras.frame(dt);
     updateCamera(paused ? 0 : dt);
     const focus = pl.veh || pl;
     G.updateSky(game.hour, G.camera, focus, G.renderer);
@@ -470,7 +473,7 @@
     G.scene = new THREE.Scene();
     G.camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.4, 6000);
     G.buildMaterials(); G.buildSky(G.scene); G.buildWorld(G.scene); G.buildProps(G.scene); G.buildGlows(G.scene); G.buildFx(G.scene);
-    V.init(G.scene); P.init(G.scene); MK.init(); PK.init();
+    V.init(G.scene); P.init(G.scene); MK.init(); PK.init(); if (G.extras) G.extras.build(G.scene);
     makePlayer();
     game.autoQ = true; game.setQuality(2);
     addEventListener('resize', () => { r.setSize(innerWidth, innerHeight); G.camera.aspect = innerWidth / innerHeight; G.camera.updateProjectionMatrix(); });

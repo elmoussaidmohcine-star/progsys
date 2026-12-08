@@ -1,7 +1,7 @@
 'use strict';
 // ZENQA — all sound is synthesised with WebAudio: engine, tyres, crashes, sirens and a little generative radio.
 (function (G) {
-  const A = G.audio = { vol: 0.8, ctx: null, station: 0, stations: ['Radio Zenqa — Chaâbi', 'Atlas FM — Oud nights', 'Radio off'] };
+  const A = G.audio = { vol: 0.8, ctx: null, station: 0, stations: ['Radio Zenqa — Chaâbi', 'Gnawa FM — Guembri & qraqeb', 'Al-Âla — Oud andalou', 'Ahwach — Atlas', 'Radio off'] };
   let ctx, master, noiseBuf, eng, skid, siren, music, nextNote = 0, stepN = 0, mel = 4, radioOn = false;
   const HIJAZ = [0, 1, 4, 5, 7, 8, 10, 12, 13, 16, 17, 19];
   const hz = n => 146.83 * Math.pow(2, n / 12);
@@ -57,30 +57,42 @@
   A.nextStation = function () { A.station = (A.station + 1) % A.stations.length; if (G.player.veh && !G.player.veh.def.bike) G.hud.toast(A.stations[A.station], 'Radio'); };
 
   // --- generative radio: darbuka pattern + plucked melody in Hijaz
-  const PAT = [[1, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 2, 1, 1, 2, 0], [1, 0, 0, 2, 0, 0, 1, 0, 2, 0, 0, 0, 1, 0, 2, 0]];
-  function pluck(n, t, vol, dur) {
-    const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = hz(n);
-    f.type = 'lowpass'; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(500, t + dur);
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  A.shot = (x, z, own) => { const a = own ? 0.9 : att(x, z, 110) * 0.6; noise(a, 0.16, 2400, 'lowpass'); noise(a * 0.5, 0.05, 6000, 'highpass'); tone(a * 0.8, 0.12, 160, 45, 'triangle'); };
+  // styles: drum pattern (1 dum, 2 tek, 3 qraqeb), scale in semitones (quarter tones allowed), lead voice
+  const STY = [
+    { spb: 0.135, pat: [1, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 2, 1, 1, 2, 0], sc: HIJAZ, oct: 12, dens: 0.62, dur: 0.3, voice: 'pluck', bass: 0.2 },
+    { spb: 0.15, pat: [3, 0, 3, 3, 0, 3, 3, 0, 3, 3, 0, 3], sc: [0, 3, 5, 7, 10, 12, 15, 17], oct: -12, dens: 0.8, dur: 0.34, voice: 'guembri', bass: 0, clap: [0, 6] },
+    { spb: 0.2, pat: [1, 0, 0, 2, 0, 0, 1, 0, 2, 0, 0, 0, 1, 0, 2, 0], sc: [0, 2, 3.5, 5, 7, 9, 10.5, 12, 14, 15.5, 17], oct: 0, dens: 0.5, dur: 0.75, voice: 'pluck', bass: 0.22, trem: true },
+    { spb: 0.19, pat: [1, 0, 0, 2, 0, 2, 1, 0, 2, 0, 0, 2], sc: [0, 2, 5, 7, 9, 12, 14, 17], oct: 12, dens: 0.42, dur: 0.6, voice: 'flute', bass: 0 }
+  ];
+  let style = -1;
+  function pluck(n, t, vol, dur, kind) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter(); o.frequency.value = hz(n);
+    if (kind === 'flute') { o.type = 'sine'; const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 5.5; lg.gain.value = hz(n) * 0.012; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur + 0.1); f.type = 'lowpass'; f.frequency.value = 2400; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol * 1.3, t + 0.06); g.gain.setValueAtTime(vol * 1.1, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.001, t + dur); noiseAt(t, vol * 0.12, 0.08, 4200); }
+    else { o.type = kind === 'guembri' ? 'triangle' : 'sawtooth'; f.type = 'lowpass'; f.frequency.setValueAtTime(kind === 'guembri' ? 900 : 2600, t); f.frequency.exponentialRampToValueAtTime(kind === 'guembri' ? 180 : 500, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol * (kind === 'guembri' ? 2.2 : 1), t + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + dur); if (kind === 'guembri') noiseAt(t, vol * 0.5, 0.03, 900); }
     o.connect(f); f.connect(g); g.connect(music); o.start(t); o.stop(t + dur + 0.05);
   }
+  function noiseAt(t, vol, dur, freq, q) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q || 3; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); s.connect(f); f.connect(g); g.connect(music); s.start(t, Math.random()); s.stop(t + dur + 0.03); }
   function drum(kind, t) {
     if (kind === 1) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.16); g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.24); o.connect(g); g.connect(music); o.start(t); o.stop(t + 0.3); }
-    else { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = 3400; f.Q.value = 3; g.gain.setValueAtTime(0.3, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.07); s.connect(f); f.connect(g); g.connect(music); s.start(t, Math.random()); s.stop(t + 0.1); }
+    else if (kind === 2) noiseAt(t, 0.3, 0.07, 3400);
+    else { noiseAt(t, 0.22, 0.05, 6500, 7); const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.value = 2950 + Math.random() * 200; g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.045); o.connect(g); g.connect(music); o.start(t); o.stop(t + 0.06); }
   }
-  function schedule() {
-    const st = A.station, spb = st === 0 ? 0.135 : 0.19, pat = PAT[st];
+  function schedule(si) {
+    const S = STY[si], L = S.pat.length; if (si !== style) { style = si; stepN = 0; mel = 3; nextNote = 0; }
     if (nextNote < ctx.currentTime) nextNote = ctx.currentTime + 0.05;
     while (nextNote < ctx.currentTime + 0.25) {
-      const k = stepN % 16, bar = Math.floor(stepN / 16);
-      if (pat[k]) drum(pat[k], nextNote);
-      const dens = st === 0 ? 0.62 : 0.42;
-      if (k % 2 === 0 && Math.random() < dens || (st === 0 && Math.random() < 0.18)) {
-        mel += [-2, -1, -1, 1, 1, 2, 0][Math.floor(Math.random() * 7)]; if (k === 0 && bar % 4 === 0) mel = [0, 4, 7][Math.floor(Math.random() * 3)];
-        mel = G.clamp(mel, 0, HIJAZ.length - 1); pluck(HIJAZ[mel] + (st === 0 ? 12 : 0), nextNote, 0.16, st === 0 ? 0.3 : 0.7);
+      const k = stepN % L, bar = Math.floor(stepN / L);
+      if (S.pat[k]) drum(S.pat[k], nextNote);
+      if (S.clap && S.clap.indexOf(k) >= 0 && bar % 2) noiseAt(nextNote, 0.25, 0.09, 1500, 1.2);
+      const on = S.voice === 'guembri' ? (k % 3 !== 1) : (k % 2 === 0);
+      if (on && Math.random() < S.dens) {
+        mel += [-2, -1, -1, 1, 1, 2, 0][Math.floor(Math.random() * 7)]; if (k === 0 && bar % 4 === 0) mel = [0, 2, 4][Math.floor(Math.random() * 3)];
+        mel = G.clamp(mel, 0, S.sc.length - 1); const n = S.sc[mel] + S.oct;
+        pluck(n, nextNote, 0.16, S.dur, S.voice); if (S.trem && Math.random() < 0.35) { pluck(n, nextNote + S.spb * 0.5, 0.1, S.dur * 0.5, S.voice); pluck(n, nextNote + S.spb * 0.75, 0.08, S.dur * 0.4, S.voice); }
       }
-      if (k === 0) pluck(HIJAZ[bar % 4 === 3 ? 1 : 0] - 12, nextNote, 0.2, 0.9);
-      nextNote += spb; stepN++;
+      if (S.bass && k === 0) pluck(S.sc[bar % 4 === 3 ? 1 : 0] - 12, nextNote, S.bass, 0.9, 'pluck');
+      nextNote += S.spb; stepN++;
     }
   }
   A.update = function (dt, paused) {
@@ -96,8 +108,13 @@
     }
     if (play && !paused) for (const o of G.veh.list) { if (o.siren && o !== v) { const a = att(o.x, o.z, 170) * 0.12; if (a > sir) sir = a; } }
     eng.g.gain.setTargetAtTime(eg, t, 0.08); skid.g.gain.setTargetAtTime(sg, t, 0.05); siren.g.gain.setTargetAtTime(sir, t, 0.15);
-    const want = v && play && !paused && !v.def.bike && !v.def.cop && A.station < 2;
-    if (want !== radioOn) { radioOn = want; music.gain.setTargetAtTime(want ? 0.55 : 0, t, 0.2); }
-    if (want) schedule();
+    // radio in cars; on foot, a gnawa troupe can be heard around Jemaa el-Fnaa
+    let si = -1, mg = 0;
+    if (play && !paused) {
+      if (v && !v.def.bike && !v.def.cop && A.station < STY.length) { si = A.station; mg = 0.55; }
+      else if (!v) { const d = G.dist(pl.x, pl.z, 200, -100); if (d < 120) { si = 1; mg = 0.5 * (1 - d / 120); } }
+    }
+    if (mg !== radioOn) { radioOn = mg; music.gain.setTargetAtTime(mg, t, 0.3); }
+    if (si >= 0) schedule(si);
   };
 })(window.G);
