@@ -1,11 +1,12 @@
 'use strict';
-// ZENQA — all sound is synthesised with WebAudio: engine, tyres, crashes, sirens and a little generative radio.
+// ZENQA — sound effects are synthesised with WebAudio; the radio plays real recordings (music/CREDITS.md).
 (function (G) {
-  const A = G.audio = { vol: 0.8, ctx: null, station: 0, stations: ['Radio Zenqa — Chaâbi', 'Gnawa FM — Guembri & qraqeb', 'Al-Âla — Oud andalou', 'Ahwach — Atlas', 'Radio off'] };
+  const A = G.audio = { vol: 0.8, ctx: null, station: 0, stations: ['Gnawa — Jemaa el-Fna', 'Amazigh — Atlas', 'Aïta 1929 — Casablanca', 'Radio off'] };
   let ctx, master, noiseBuf, eng, skid, siren, music, nextNote = 0, stepN = 0, mel = 4, radioOn = false;
   const HIJAZ = [0, 1, 4, 5, 7, 8, 10, 12, 13, 16, 17, 19];
   const hz = n => 146.83 * Math.pow(2, n / 12);
   A.unlock = function () {
+    A.bless();
     if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => { }); return; }
     try {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -26,7 +27,6 @@
       siren.l.connect(siren.lg); siren.lg.connect(siren.o.frequency); const sf = ctx.createBiquadFilter(); sf.type = 'lowpass'; sf.frequency.value = 1800;
       siren.o.connect(sf); sf.connect(siren.g); siren.g.connect(master); siren.o.start(); siren.l.start();
       music = ctx.createGain(); music.gain.value = 0; A._an = ctx.createAnalyser(); music.connect(A._an); A._am = ctx.createAnalyser(); master.connect(A._am); const mf = ctx.createBiquadFilter(); mf.type = 'lowpass'; mf.frequency.value = 5200; music.connect(mf); mf.connect(master);
-      setInterval(() => { if (ctx && ctx.state === 'running' && A._si >= 0) { try { schedule(A._si); } catch (e) { } } }, 90);
     } catch (e) { ctx = A.ctx = null; }
   };
   A.setVol = v => { A.vol = v; if (master) master.gain.value = v; };
@@ -55,48 +55,43 @@
     else[0, 2, 4, 7, 9, 11].forEach((s, k) => tone(0.2, 0.45, hz(HIJAZ[s] + 12), 0, 'triangle', k * 0.09));
   };
   A.horn = (x, z, bike, own) => { const a = (own ? 0.3 : att(x, z, 60) * 0.2); if (bike) tone(a, 0.28, 620, 600, 'square'); else { tone(a, 0.4, 415, 410, 'square'); tone(a, 0.4, 523, 518, 'square'); } };
-  A.nextStation = function () { A.station = (A.station + 1) % A.stations.length; G.hud.toast(A.stations[A.station], G.player.veh ? 'Radio  ·  R to change' : 'Radio (plays in vehicles)'); };
+  A.nextStation = function () { A.station = (A.station + 1) % A.stations.length; const st = A.station, tr = st < LISTS.length ? LISTS[st][pos[st].k][1] : ''; G.hud.toast(A.stations[st], G.player.veh ? (tr ? '♪ ' + tr : 'Radio') : 'Radio (plays in vehicles)'); };
   for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => { }); }, true);
 
   // --- generative radio: darbuka pattern + plucked melody in Hijaz
   A.shot = (x, z, own) => { const a = own ? 0.9 : att(x, z, 110) * 0.6; noise(a, 0.16, 2400, 'lowpass'); noise(a * 0.5, 0.05, 6000, 'highpass'); tone(a * 0.8, 0.12, 160, 45, 'triangle'); };
-  // styles: drum pattern (1 dum, 2 tek, 3 qraqeb), scale in semitones (quarter tones allowed), lead voice
-  const STY = [
-    { spb: 0.135, pat: [1, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 2, 1, 1, 2, 0], sc: HIJAZ, oct: 12, dens: 0.62, dur: 0.3, voice: 'pluck', bass: 0.2 },
-    { spb: 0.15, pat: [3, 0, 3, 3, 0, 3, 3, 0, 3, 3, 0, 3], sc: [0, 3, 5, 7, 10, 12, 15, 17], oct: -12, dens: 0.8, dur: 0.34, voice: 'guembri', bass: 0, clap: [0, 6] },
-    { spb: 0.2, pat: [1, 0, 0, 2, 0, 0, 1, 0, 2, 0, 0, 0, 1, 0, 2, 0], sc: [0, 2, 3.5, 5, 7, 9, 10.5, 12, 14, 15.5, 17], oct: 0, dens: 0.5, dur: 0.75, voice: 'pluck', bass: 0.22, trem: true },
-    { spb: 0.19, pat: [1, 0, 0, 2, 0, 2, 1, 0, 2, 0, 0, 2], sc: [0, 2, 5, 7, 9, 12, 14, 17], oct: 12, dens: 0.42, dur: 0.6, voice: 'flute', bass: 0 }
+  // --- radio: real recordings (see music/CREDITS.md)
+  const LISTS = [
+    [['music/gnawa16.mp3', 'Maâlem Kouyou — Jemaa el-Fna'], ['music/guembri.mp3', 'Maâlem Amam — Luksa'], ['music/gnawa07.mp3', 'Maâlem Kouyou — Jemaa el-Fna'], ['music/lila.mp3', 'Maâlem Aziz Arradi — Tbel']],
+    [['music/amazigh11.mp3', 'Amazigh Festival — Atlas'], ['music/amazigh8.mp3', 'Amazigh Festival — Atlas']],
+    [['music/aita1929.mp3', 'Chikha Aicha El Hertitia — Âaita Baidaouiya']]
   ];
-  let style = -1;
-  function pluck(n, t, vol, dur, kind) {
-    const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter(); o.frequency.value = hz(n);
-    if (kind === 'flute') { o.type = 'sine'; const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 5.5; lg.gain.value = hz(n) * 0.012; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur + 0.1); f.type = 'lowpass'; f.frequency.value = 2400; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol * 1.3, t + 0.06); g.gain.setValueAtTime(vol * 1.1, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.001, t + dur); noiseAt(t, vol * 0.12, 0.08, 4200); }
-    else { o.type = kind === 'guembri' ? 'triangle' : 'sawtooth'; f.type = 'lowpass'; f.frequency.setValueAtTime(kind === 'guembri' ? 900 : 2600, t); f.frequency.exponentialRampToValueAtTime(kind === 'guembri' ? 180 : 500, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol * (kind === 'guembri' ? 2.2 : 1), t + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + dur); if (kind === 'guembri') noiseAt(t, vol * 0.5, 0.03, 900); }
-    o.connect(f); f.connect(g); g.connect(music); o.start(t); o.stop(t + dur + 0.05);
+  const pos = LISTS.map(() => ({ k: 0, t: 0 }));
+  let el = null, cur = -1, wantVol = 0, failed = false;
+  function ensureEl() {
+    if (el) return el;
+    el = A._el = new Audio(); el.preload = 'auto'; el.volume = 0;
+    el.addEventListener('ended', () => { if (cur < 0) return; pos[cur].k = (pos[cur].k + 1) % LISTS[cur].length; pos[cur].t = 0; load(cur, true); });
+    el.addEventListener('error', () => { failed = true; });
+    return el;
   }
-  function noiseAt(t, vol, dur, freq, q) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q || 3; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); s.connect(f); f.connect(g); g.connect(music); s.start(t, Math.random()); s.stop(t + dur + 0.03); }
-  function drum(kind, t) {
-    if (kind === 1) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.16); g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.24); o.connect(g); g.connect(music); o.start(t); o.stop(t + 0.3); }
-    else if (kind === 2) noiseAt(t, 0.3, 0.07, 3400);
-    else { noiseAt(t, 0.22, 0.05, 6500, 7); const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.value = 2950 + Math.random() * 200; g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.045); o.connect(g); g.connect(music); o.start(t); o.stop(t + 0.06); }
+  function load(si, announce) {
+    const tr = LISTS[si][pos[si].k]; failed = false; el.src = tr[0];
+    const seek = pos[si].t; if (seek > 1) el.addEventListener('loadedmetadata', () => { try { el.currentTime = seek; } catch (e) { } }, { once: true });
+    const p = el.play(); if (p && p.catch) p.catch(() => { });
+    A.track = tr[1]; if (announce && G.player.veh && G.hud) G.hud.toast(A.stations[si], '♪ ' + tr[1]);
   }
-  function schedule(si) {
-    const S = STY[si], L = S.pat.length; if (si !== style) { style = si; stepN = 0; mel = 3; nextNote = 0; }
-    if (nextNote < ctx.currentTime) nextNote = ctx.currentTime + 0.05;
-    while (nextNote < ctx.currentTime + 0.45) {
-      const k = stepN % L, bar = Math.floor(stepN / L);
-      if (S.pat[k]) drum(S.pat[k], nextNote);
-      if (S.clap && S.clap.indexOf(k) >= 0 && bar % 2) noiseAt(nextNote, 0.25, 0.09, 1500, 1.2);
-      const on = S.voice === 'guembri' ? (k % 3 !== 1) : (k % 2 === 0);
-      if (on && Math.random() < S.dens) {
-        mel += [-2, -1, -1, 1, 1, 2, 0][Math.floor(Math.random() * 7)]; if (k === 0 && bar % 4 === 0) mel = [0, 2, 4][Math.floor(Math.random() * 3)];
-        mel = G.clamp(mel, 0, S.sc.length - 1); const n = S.sc[mel] + S.oct;
-        pluck(n, nextNote, 0.16, S.dur, S.voice); if (S.trem && Math.random() < 0.35) { pluck(n, nextNote + S.spb * 0.5, 0.1, S.dur * 0.5, S.voice); pluck(n, nextNote + S.spb * 0.75, 0.08, S.dur * 0.4, S.voice); }
-      }
-      if (S.bass && k === 0) pluck(S.sc[bar % 4 === 3 ? 1 : 0] - 12, nextNote, S.bass, 0.9, 'pluck');
-      nextNote += S.spb; stepN++;
-    }
+  function radio(si, vol) {
+    ensureEl();
+    if (si !== cur) {
+      if (cur >= 0 && !el.paused) pos[cur].t = el.currentTime || 0;
+      cur = si;
+      if (si < 0) el.pause(); else load(si, false);
+    } else if (si >= 0 && el.paused && !failed) { const p = el.play(); if (p && p.catch) p.catch(() => { }); }
+    const v = G.clamp(vol * A.vol, 0, 1); if (Math.abs(el.volume - v) > 0.01) el.volume = v;
   }
+  // browsers only let audio start from a click or key press: bless the player element then
+  A.bless = function () { ensureEl(); if (cur < 0 && !el.src) { el.src = LISTS[0][0][0]; el.volume = 0; const p = el.play(); if (p && p.then) p.then(() => { if (cur < 0) el.pause(); }).catch(() => { }); } };
   A.update = function (dt, paused) {
     if (!ctx) return;
     const pl = G.player, v = pl.veh, play = G.game.state === 'play' || G.game.state === 'cut', t = ctx.currentTime;
@@ -109,15 +104,14 @@
       if (v.siren) sir = 0.1;
     }
     if (play && !paused) for (const o of G.veh.list) { if (o.siren && o !== v) { const a = att(o.x, o.z, 170) * 0.12; if (a > sir) sir = a; } }
-    if (v && !v.def.cop && A.station < STY.length) eg *= 0.45;
+    if (v && !v.def.cop && A.station < LISTS.length) eg *= 0.45;
     eng.g.gain.setTargetAtTime(eg, t, 0.08); skid.g.gain.setTargetAtTime(sg, t, 0.05); siren.g.gain.setTargetAtTime(sir, t, 0.15);
-    // radio in cars; on foot, a gnawa troupe can be heard around Jemaa el-Fnaa
+    // radio in vehicles; on foot, the gnawa troupes can be heard around Jemaa el-Fnaa
     let si = -1, mg = 0;
     if (play && !paused) {
-      if (v && !v.def.cop && A.station < STY.length) { si = A.station; mg = 1.5; }
-      else if (!v) { const d = G.dist(pl.x, pl.z, 200, -100); if (d < 120) { si = 1; mg = 1.2 * (1 - d / 120); } }
+      if (v && !v.def.cop && A.station < LISTS.length) { si = A.station; mg = 0.9; }
+      else if (!v) { const d = G.dist(pl.x, pl.z, 200, -100); if (d < 130) { si = 0; mg = 0.75 * (1 - d / 130); } }
     }
-    if (mg !== radioOn) { radioOn = mg; music.gain.setTargetAtTime(mg, t, 0.3); }
-    A._si = si;
+    radio(si, mg);
   };
 })(window.G);
