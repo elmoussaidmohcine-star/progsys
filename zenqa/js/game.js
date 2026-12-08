@@ -135,7 +135,7 @@
     v.ai = null; v.driver = 'player'; v.touched = true; v.parked = false; v.siren = false;
     pl.veh = v; pl.lastVeh = v; pl.hide = !v.def.bike; pl.sit = !!v.def.bike; pl.down = 0; pl.state = 'idle'; pl.tilt = 0; pl.jump = 0; pl.handsUp = false;
     pl.enterCool = 0.4;
-    if (G.hud && !quiet) G.hud.toast(v.def.name);
+    if (G.hud && !quiet) G.hud.toast(v.def.name, G.audio && !v.def.cop ? '♪ ' + G.audio.stations[G.audio.station] + '  ·  R' : '');
     if (G.audio) G.audio.door();
     if (G.onEnterVehicle) G.onEnterVehicle(v);
     return true;

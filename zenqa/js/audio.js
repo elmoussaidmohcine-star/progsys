@@ -25,7 +25,8 @@
       siren.o.type = 'square'; siren.o.frequency.value = 760; siren.l.type = 'square'; siren.l.frequency.value = 1.1; siren.lg.gain.value = 160; siren.g.gain.value = 0;
       siren.l.connect(siren.lg); siren.lg.connect(siren.o.frequency); const sf = ctx.createBiquadFilter(); sf.type = 'lowpass'; sf.frequency.value = 1800;
       siren.o.connect(sf); sf.connect(siren.g); siren.g.connect(master); siren.o.start(); siren.l.start();
-      music = ctx.createGain(); music.gain.value = 0; const mf = ctx.createBiquadFilter(); mf.type = 'lowpass'; mf.frequency.value = 3200; music.connect(mf); mf.connect(master);
+      music = ctx.createGain(); music.gain.value = 0; A._an = ctx.createAnalyser(); music.connect(A._an); A._am = ctx.createAnalyser(); master.connect(A._am); const mf = ctx.createBiquadFilter(); mf.type = 'lowpass'; mf.frequency.value = 5200; music.connect(mf); mf.connect(master);
+      setInterval(() => { if (ctx && ctx.state === 'running' && A._si >= 0) { try { schedule(A._si); } catch (e) { } } }, 90);
     } catch (e) { ctx = A.ctx = null; }
   };
   A.setVol = v => { A.vol = v; if (master) master.gain.value = v; };
@@ -54,7 +55,8 @@
     else[0, 2, 4, 7, 9, 11].forEach((s, k) => tone(0.2, 0.45, hz(HIJAZ[s] + 12), 0, 'triangle', k * 0.09));
   };
   A.horn = (x, z, bike, own) => { const a = (own ? 0.3 : att(x, z, 60) * 0.2); if (bike) tone(a, 0.28, 620, 600, 'square'); else { tone(a, 0.4, 415, 410, 'square'); tone(a, 0.4, 523, 518, 'square'); } };
-  A.nextStation = function () { A.station = (A.station + 1) % A.stations.length; if (G.player.veh && !G.player.veh.def.bike) G.hud.toast(A.stations[A.station], 'Radio'); };
+  A.nextStation = function () { A.station = (A.station + 1) % A.stations.length; G.hud.toast(A.stations[A.station], G.player.veh ? 'Radio  ·  R to change' : 'Radio (plays in vehicles)'); };
+  for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => { }); }, true);
 
   // --- generative radio: darbuka pattern + plucked melody in Hijaz
   A.shot = (x, z, own) => { const a = own ? 0.9 : att(x, z, 110) * 0.6; noise(a, 0.16, 2400, 'lowpass'); noise(a * 0.5, 0.05, 6000, 'highpass'); tone(a * 0.8, 0.12, 160, 45, 'triangle'); };
@@ -81,7 +83,7 @@
   function schedule(si) {
     const S = STY[si], L = S.pat.length; if (si !== style) { style = si; stepN = 0; mel = 3; nextNote = 0; }
     if (nextNote < ctx.currentTime) nextNote = ctx.currentTime + 0.05;
-    while (nextNote < ctx.currentTime + 0.25) {
+    while (nextNote < ctx.currentTime + 0.45) {
       const k = stepN % L, bar = Math.floor(stepN / L);
       if (S.pat[k]) drum(S.pat[k], nextNote);
       if (S.clap && S.clap.indexOf(k) >= 0 && bar % 2) noiseAt(nextNote, 0.25, 0.09, 1500, 1.2);
@@ -107,14 +109,15 @@
       if (v.siren) sir = 0.1;
     }
     if (play && !paused) for (const o of G.veh.list) { if (o.siren && o !== v) { const a = att(o.x, o.z, 170) * 0.12; if (a > sir) sir = a; } }
+    if (v && !v.def.cop && A.station < STY.length) eg *= 0.45;
     eng.g.gain.setTargetAtTime(eg, t, 0.08); skid.g.gain.setTargetAtTime(sg, t, 0.05); siren.g.gain.setTargetAtTime(sir, t, 0.15);
     // radio in cars; on foot, a gnawa troupe can be heard around Jemaa el-Fnaa
     let si = -1, mg = 0;
     if (play && !paused) {
-      if (v && !v.def.bike && !v.def.cop && A.station < STY.length) { si = A.station; mg = 0.55; }
-      else if (!v) { const d = G.dist(pl.x, pl.z, 200, -100); if (d < 120) { si = 1; mg = 0.5 * (1 - d / 120); } }
+      if (v && !v.def.cop && A.station < STY.length) { si = A.station; mg = 1.5; }
+      else if (!v) { const d = G.dist(pl.x, pl.z, 200, -100); if (d < 120) { si = 1; mg = 1.2 * (1 - d / 120); } }
     }
     if (mg !== radioOn) { radioOn = mg; music.gain.setTargetAtTime(mg, t, 0.3); }
-    if (si >= 0) schedule(si);
+    A._si = si;
   };
 })(window.G);
