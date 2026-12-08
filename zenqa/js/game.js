@@ -452,7 +452,7 @@
     G.fx.flushLights();
     if (G.audio) G.audio.update(dt, paused);
     if (G.hud) G.hud.update(dt);
-    G.renderer.render(G.scene, G.camera);
+    if (G.post) G.post.render(G.scene, G.camera); else G.renderer.render(G.scene, G.camera);
     // adaptive quality
     fpsT += dt; fpsN++;
     if (fpsT > 4) { const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; game.fps = fps; if (game.autoQ && fps < 27 && game.quality > 0) game.setQuality(game.quality - 1); }
@@ -463,6 +463,7 @@
     G.sky.sunL.castShadow = q > 0; r.shadowMap.enabled = q > 0;
     const ms = q === 2 ? 2048 : 1024; if (G.sky.sunL.shadow.mapSize.x !== ms) { G.sky.sunL.shadow.mapSize.set(ms, ms); if (G.sky.sunL.shadow.map) { G.sky.sunL.shadow.map.dispose(); G.sky.sunL.shadow.map = null; } }
     TR.density = [0.7, 0.9, 1][q];
+    if (G.post) G.post.on = q > 0;
     G.scene.traverse(o => { if (o.material && o.material.isMeshLambertMaterial) o.material.needsUpdate = true; });
     r.setSize(innerWidth, innerHeight);
   };
@@ -470,6 +471,7 @@
     const canvas = document.getElementById('view');
     const r = G.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    if (G.post) G.post.init(r);
     G.scene = new THREE.Scene();
     G.camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.4, 6000);
     G.buildMaterials(); G.buildSky(G.scene); G.buildWorld(G.scene); G.buildProps(G.scene); G.buildGlows(G.scene); G.buildFx(G.scene);
