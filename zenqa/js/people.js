@@ -2,7 +2,7 @@
 // ZENQA — people: one instanced box-figure renderer for everyone (player included) and pedestrian behaviour.
 (function (G) {
   const hex = G.hex, clamp = G.clamp, M = G.map, T = G.T, Z = G.Z;
-  const P = G.peds = { list: [], MAX: 84, free: [] };
+  const P = G.peds = { list: [], MAX: 230, free: [] };
   const PARTS = ['torso', 'head', 'armL', 'armR', 'foreL', 'foreR', 'handL', 'handR', 'legL', 'legR', 'shinL', 'shinR', 'robe', 'hat1', 'hat2', 'hat3', 'hat5'];
   const SKIN = [0xe0b08a, 0xc98f62, 0xa8754f, 0x8a5a3a, 0xf0c8a8].map(hex);
   const ROBES = [0xe9e2d0, 0x8a6a4a, 0x4a5a6a, 0x9a3a3a, 0x3a6a5a, 0xd9c7a0, 0x2a2a35, 0xb8b0a0].map(hex);

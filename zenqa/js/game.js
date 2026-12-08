@@ -115,7 +115,7 @@
     v.in.steer = -I.x; v.in.thr = I.y; v.in.hb = I.any('Space') || !!I.touch.btn.hb;
     if (v.disabled || v.wreck) { v.in.thr = 0; }
     pl.x = v.x; pl.z = v.z; pl.y = v.y; pl.th = v.th; pl.vx = v.vx; pl.vz = v.vz; pl.speed = 0;
-    if (v.def.bike) { pl.sit = true; pl.hide = false; pl.x = v.x - Math.sin(v.th) * 0.25; pl.z = v.z - Math.cos(v.th) * 0.25; pl.sitY = v.def.key === 'trike' ? -0.08 : -0.1; pl.lean = v.roll; }
+    if (v.def.bike) { pl.sit = true; pl.hide = false; pl.x = v.x - Math.sin(v.th) * 0.25; pl.z = v.z - Math.cos(v.th) * 0.25; pl.sitY = v.def.key === 'trike' ? -0.08 : -0.1; pl.lean = v.def.key === 'moped' ? v.roll : 0; }
     if (I.anyHit('KeyH') || I.touch.btn.hornHit) { I.touch.btn.hornHit = false; if (G.audio) G.audio.horn(v.x, v.z, v.def.bike, true); P.scare(v.x + Math.sin(v.th) * 8, v.z + Math.cos(v.th) * 8, 7, false); }
     if (v.def.cop && I.hit('KeyG')) v.siren = !v.siren;
     game.stats.km += Math.abs(v.vf) * dt / 1000;
@@ -128,7 +128,7 @@
       const d = V.doorPos(v, 1);
       if (v.rider) { const r = v.rider; P.dismount(r); P.knock(r, Math.cos(v.th) * 2.5, -Math.sin(v.th) * 2.5, 0, pl); }
       else { const cop = v.def.cop; const p = P.add(d.x + Math.cos(v.th) * 0.8, d.z - Math.sin(v.th) * 0.8, cop ? 'cop' : 'civ', null, { state: cop ? 'cop' : 'flee', t: 9, fx: v.x, fz: v.z }); if (p && !cop && Math.random() < 0.5) p.handsUp = true; }
-      game.stats.jacks++; POL.crime(v.def.cop ? 30 : 8, v.x, v.z); P.scare(v.x, v.z, 14, true);
+      game.stats.jacks++; POL.crime(v.def.cop ? 30 : 8, v.x, v.z); P.scare(v.x, v.z, 14, true); if (G.extras && G.extras.jacked) G.extras.jacked(v);
       if (v.ai.officer && !v.ai.officer.gone) v.ai.officer.home = null;
     } else if (v.def.cop && POL.heat === 0 && !quiet) POL.crime(9, v.x, v.z);
     if (v.rider) { P.dismount(v.rider); }
@@ -381,21 +381,21 @@
 
   // ---------------------------------------------------------------- save / load
   game.save = function () {
-    const s = { v: 1, ammo: pl.ammo, cash: pl.cash, hour: game.hour, day: game.day, flags: game.flags, stats: game.stats, done: G.missions ? G.missions.done : [], quality: game.quality, vol: G.audio ? G.audio.vol : 0.8 };
+    const s = { v: 1, am: pl.am, guns: pl.guns, cash: pl.cash, hour: game.hour, day: game.day, flags: game.flags, stats: game.stats, done: G.missions ? G.missions.done : [], quality: game.quality, vol: G.audio ? G.audio.vol : 0.8 };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { }
     game.snapshot = s; return s;
   };
   game.loadData = function () { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } };
   game.apply = function (s) {
     if (!s) return;
-    pl.cash = s.cash | 0; pl.ammo = s.ammo === undefined ? 24 : s.ammo; game.hour = s.hour || 8.5; game.day = s.day || 1; game.flags = s.flags || {}; Object.assign(game.stats, s.stats || {});
+    pl.cash = s.cash | 0; pl.am = s.am || { 1: s.ammo === undefined ? 24 : s.ammo, 2: 0, 3: 0, 4: 0 }; pl.guns = s.guns || { 0: true, 1: true }; game.hour = s.hour || 8.5; game.day = s.day || 1; game.flags = s.flags || {}; Object.assign(game.stats, s.stats || {});
     if (G.missions) G.missions.done = s.done || [];
   };
 
   // ---------------------------------------------------------------- start / loop
   game.start = function (cont) {
     const s = cont ? (game.pending || game.loadData()) : null;
-    game.flags = {}; pl.cash = 250; pl.ammo = 24; game.hour = 8.5;
+    game.flags = {}; pl.cash = 250; pl.am = { 1: 24, 2: 0, 3: 0, 4: 0 }; pl.guns = { 0: true, 1: true }; game.hour = 8.5;
     if (s) game.apply(s); else if (G.missions) G.missions.done = [];
     for (const p of PK.list.slice()) PK.remove(p);
     for (const m of MK.list.slice()) MK.remove(m);

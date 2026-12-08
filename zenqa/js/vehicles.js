@@ -317,16 +317,20 @@
     const d = v.def;
     v.group.position.set(v.x, v.y, v.z); v.group.rotation.y = v.th;
     const acc = dt > 0 ? (v.vf - v.lastVf) / dt : 0; v.lastVf = v.vf;
-    const latA = v.vf * (v.vf / d.wb * Math.tan(v.steer));
-    if (d.bike) { v.roll = G.damp(v.roll, v.wreck ? 1.2 : clamp(-latA * 0.045, -0.6, 0.6) + (!v.driver && !v.ai && !v.rider ? 0.22 : 0), 8, dt || 1); v.pitch = 0; }
-    else { v.roll = G.damp(v.roll, clamp(latA * 0.006, -0.07, 0.07), 6, dt || 1); v.pitch = G.damp(v.pitch, clamp(-acc * 0.0035, -0.05, 0.05), 5, dt || 1); }
+    // lateral acceleration from the yaw rate actually achieved (not from the steering angle)
+    let yr = 0; if (dt > 0 && v.lastTh !== undefined) yr = G.angDiff(v.lastTh, v.th) / dt; v.lastTh = v.th;
+    v.yawRate = G.damp(v.yawRate || 0, clamp(yr, -3, 3), 10, dt);
+    const latA = v.vf * v.yawRate, two = d.key === 'moped';
+    if (two) { v.roll = G.damp(v.roll, v.wreck ? 1.2 : clamp(-Math.atan(latA / 9.8) * 0.9, -0.5, 0.5) + (!v.driver && !v.ai && !v.rider ? 0.2 : 0), 7, dt); v.pitch = 0; }
+    else { v.roll = G.damp(v.roll, clamp(latA * 0.006, -0.07, 0.07), 6, dt); v.pitch = G.damp(v.pitch, clamp(-acc * 0.0035, -0.05, 0.05), 5, dt); }
+    if (v.rider) v.rider.lean = two ? v.roll : 0;
     v.body.rotation.set(v.pitch, 0, v.roll);
     v.group.updateMatrix(); v.group.matrixWorld.copy(v.group.matrix);
     v.wrot += v.vf / d.wr * dt;
     for (let k = 0; k < d.wheels.length; k++) {
       const w = d.wheels[k];
-      e1.set(v.wrot, w[2] ? v.steer : 0, d.bike ? v.roll : 0, 'YXZ'); q1.setFromEuler(e1);
-      v1.set(w[0], d.wr, w[1]); s1.set(d.ww, d.wr, d.wr);
+      e1.set(v.wrot, w[2] ? v.steer : 0, d.key === 'moped' ? v.roll : 0, 'YXZ'); q1.setFromEuler(e1);
+      if (d.key === 'moped') v1.set(w[0] - Math.sin(v.roll) * d.wr, Math.cos(v.roll) * d.wr, w[1]); else v1.set(w[0], d.wr, w[1]); s1.set(d.ww, d.wr, d.wr);
       m4.compose(v1, q1, s1); m5.multiplyMatrices(v.group.matrix, m4);
       V.wheelMesh.setMatrixAt(v.wheels[k], m5);
     }

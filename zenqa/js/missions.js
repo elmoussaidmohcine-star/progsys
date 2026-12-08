@@ -33,7 +33,7 @@
   const JOBS = [
     {
       id: 'oranges', who: 'hamza', title: 'Oranges for the Square', pay: 300,
-      intro: ['Idir! You want work? Start small.', 'Take the triporteur. Oranges for the juice stalls on Jemaa el-Fnaa — before they turn to jam.'],
+      intro: ['Idir! Bghiti tkhdem? Bda b chwiya.|إدير، بغيتي تخدم؟ بدا بشوية', 'Khoud triporteur. Limoun l moualin l-3assir f Jam3 l-Fna — qbel ma ywelli confiture.|خود التريبورتور. الليمون لموالين العصير فجامع الفنا، قبل ما يولي كونفيتير'],
       start() { S.v = mveh('trike', M.poi.garageTrike); vehBlip(S.v); hud.objective('Get on the <b>triporteur</b>'); S.step = 0; },
       update() {
         if (lost(S.v)) return 'The oranges are ruined';
@@ -43,22 +43,22 @@
     },
     {
       id: 'taxi', who: 'omar', title: 'Petit Taxi', pay: 400,
-      intro: ['My back is finished, wld l-blad. Take my taxi for the afternoon.', 'Two fares. Drive like there is a tagine on the back seat — they pay for comfort.'],
+      intro: ['Dhri mcha a wld l-blad. Khoud taxi dyali had l-3chiya.|ضهري مشى أ ولد البلاد. خود الطاكسي ديالي هاد العشية', 'Jouj d l-klyan. Soug b chwiya b7al ila kayn tajine mn lor — kaykhlsso 3la r-raha.|جوج د الكليان. سوق بشوية بحال إلا كاين طاجين من اللور، كيخلصو على الراحة'],
       start() { S.v = mveh('taxi', M.poi.stationCab || { x: M.poi.omar.x + 8, z: M.poi.omar.z }); vehBlip(S.v); hud.objective('Get in the <b>petit taxi</b>'); S.step = 0; S.comfort = 1; },
       impact(v, imp) { if (v === S.v && S.step % 2 === 0 && S.step >= 2) { S.comfort -= imp * 0.035; } },
       update(dt) {
         if (lost(S.v)) return 'The taxi is wrecked';
         const sf = M.poi.stationFare || M.poi.omar, legs = [[sf, 'Pick up the fare at the <b>station</b>'], [M.poi.majorelleGate, 'Take her to the <b>Jardin gate</b> — gently'], [M.poi.majorelleGate, ''], [M.poi.hotel, 'Next fare wants the <b>grand hotel</b> in Hivernage']];
         if (S.step === 0 && inVeh(S.v)) { S.step = 1; S.dyn = []; target(sf.x, sf.z, 4, 'Fare'); hud.objective(legs[0][1]); S.ped = P.add(sf.x + 1.5, sf.z - 3, 'civ', null, { keep: true, npc: true, th: 0 }); }
-        else if (S.step === 1 && atTarget() && stopped() && inVeh(S.v)) { if (S.ped) P.remove(S.ped); S.step = 2; S.comfort = 1; target(legs[1][0].x, legs[1][0].z, 4, 'Drop-off'); hud.objective(legs[1][1]); say('Passenger', 'Jardin, please. And no rally driving.'); }
-        else if (S.step === 2 && atTarget() && stopped()) { S.step = 4; game.addCash(Math.round(60 * S.comfort)); S.comfort = 1; S.time = 120; target(legs[3][0].x, legs[3][0].z, 4, 'Hotel'); hud.objective(legs[3][1]); say('Passenger', 'To the hotel. I have a flight, yallah!'); }
+        else if (S.step === 1 && atTarget() && stopped() && inVeh(S.v)) { if (S.ped) P.remove(S.ped); S.step = 2; S.comfort = 1; target(legs[1][0].x, legs[1][0].z, 4, 'Drop-off'); hud.objective(legs[1][1]); say('Passenger', 'L-jardin 3afak. W bla rally!|الجردة عفاك، وبلا رالي'); }
+        else if (S.step === 2 && atTarget() && stopped()) { S.step = 4; game.addCash(Math.round(60 * S.comfort)); S.comfort = 1; S.time = 120; target(legs[3][0].x, legs[3][0].z, 4, 'Hotel'); hud.objective(legs[3][1]); say('Passenger', 'L l-hotel! 3endi tiyara, yallah!|للأوطيل، عندي طيارة، يالله'); }
         else if (S.step === 4 && atTarget() && stopped()) return true;
         if (S.step >= 2) { hud.meter('Comfort', S.comfort); if (S.comfort <= 0) return 'Your passenger got out, furious'; if (!inVeh(S.v)) hud.objective('Get back in the <b>taxi</b>'); }
       }
     },
     {
       id: 'souk', who: 'zineb', title: 'Souk Express', pay: 500,
-      intro: ['You are Hamza’s boy? Good. My spice sacks are scattered across the Medina.', 'The alleys are too narrow for a car. Take the moped — six sacks, and be quick.'],
+      intro: ['Nta dyal Hamza? Mzyan. L-khnachi d l-3triya dyali mchttin f l-Mdina kamla.|نتا ديال حمزة؟ مزيان. الخناشي د العطرية ديالي مشتتين فالمدينة كاملة', 'D-droub dyqin 3la tomobil. Khoud l-motor — stta d l-khnachi, w zrb!|الدروب ضيقين على الطوموبيل. خود الموطور، ستة د الخناشي، وزرب'],
       start() {
         S.v = mveh('moped', { x: M.poi.zineb.x + 3, z: M.poi.zineb.z + 2, th: 1 }); vehBlip(S.v); S.step = 0; S.left = 0; S.sacks = [];
         const used = [];
@@ -80,18 +80,18 @@
     },
     {
       id: 'coupe', who: 'hamza', title: 'The Collector’s Coupe', pay: 900, need: ['oranges'],
-      intro: ['A notary — Mourad, they call him “Le Notaire” — took my cousin’s riad with a forged deed.', 'He parks a Simoun GT outside the casino. Take it, lose the police, bring it to my lock-up in Sidi Ghanem.'],
+      intro: ['Wahed l-3doul — Mourad, kay3iyto lih “Le Notaire” — dda r-riad d wld 3mmi b 3qd mzowwer.|واحد العدول، مراد، كيعيطو ليه لو نوطير، دا الرياض د ولد عمي بعقد مزور', 'Kaygari Simoun GT qddam l-casino. Ddiha, tlef l-boulis, w jibha l l-garage dyali f Sidi Ghanem.|كيگاري سيمون جي تي قدام الكازينو. ديها، تلف البوليس، وجيبها للگاراج ديالي فسيدي غانم'],
       start() { S.v = mveh('sport', M.poi.casinoLot, { paint: G.hex(0xc1121f) }); vehBlip(S.v); S.step = 0; hud.objective('Steal the <b>Simoun GT</b> at the casino'); },
       update() {
         if (lost(S.v)) return 'The coupé is destroyed';
-        if (S.step === 0 && inVeh(S.v)) { S.step = 1; S.dyn = []; POL.setHeat(2); POL.crime(1, S.v.x, S.v.z); hud.objective('Lose the <b>police</b> — outrun them or find a body shop'); say('Idir', 'Alarm. Of course there is an alarm.'); }
+        if (S.step === 0 && inVeh(S.v)) { S.step = 1; S.dyn = []; POL.setHeat(2); POL.crime(1, S.v.x, S.v.z); hud.objective('Lose the <b>police</b> — outrun them or find a body shop'); say('Idir', 'L-alarme. Bayna ghatkoun l-alarme.|لالارم. باينة غتكون لالارم'); }
         if (S.step === 1 && POL.heat === 0) { S.step = 2; target(M.poi.lockup.x, M.poi.lockup.z, 4, 'Lock-up'); hud.objective('Deliver the coupé to the <b>lock-up</b> in Sidi Ghanem'); }
         if (S.step === 2) { if (POL.heat > 0) { S.step = 1; clearTarget(); hud.objective('Lose the <b>police</b> first'); } else if (!inVeh(S.v)) vehBlip(S.v); else { S.dyn = []; if (atTarget() && stopped()) { if (S.v.hp < S.v.def.hp * 0.3) return 'The coupé is too damaged to sell'; return true; } } }
       }
     },
     {
       id: 'rally', who: 'karim', title: 'Palmeraie Rally', pay: 700,
-      intro: ['Tourists pay to watch someone throw a 4×4 around the palm grove. Today that is you.', 'Hit every gate before the clock runs out. Do not hit the camels.'],
+      intro: ['T-touristes kaykhlsso bach ychoufo chi wahed kayl3eb b 4×4 f n-nkhil. L-youm nta houwa.|التوريست كيخلصو باش يشوفو شي واحد كيلعب بكاط كاط فالنخيل. اليوم نتا هو', 'Douz mn koull bab qbel ma ysali l-wqt. W ma tqisch j-jmal!|دوز من كل باب قبل ما يسالي الوقت، وما تقيسش الجمال'],
       start() {
         S.v = mveh('suv', { x: M.poi.karim.x - 8, z: M.poi.karim.z + 6, th: 0 }); vehBlip(S.v); S.step = 0;
         const cells = []; for (let j = 0; j < G.N; j++) for (let i = 0; i < G.N; i++) if (M.typeAt(i, j) === T.DIRT) cells.push([G.cellX(i), G.cellZ(j)]);
@@ -109,7 +109,7 @@
     },
     {
       id: 'ledger', who: 'zineb', title: 'The Ledger', pay: 1200, need: ['souk', 'coupe'],
-      intro: ['Le Notaire keeps the real deeds in a ledger. Today it travels in a white van — he is nervous since his car vanished.', 'Stop the van. I do not care how. Bring me that book.'],
+      intro: ['Le Notaire mkhebbi l-3qoud s-shah f wahed d-dftar. L-youm ghadi f fourgonette bida — mqelleq mn nhar ghbrat tomobiltou.|لو نوطير مخبي العقود الصحاح فواحد الدفتر. اليوم غادي ففورگونيط بيضة، مقلق من نهار غبرات طوموبيلتو', 'Hbes l-fourgonette. Ma3lich kifach. Jib liya dak d-dftar.|حبس الفورگونيط، ماعليش كيفاش. جيب ليا داك الدفتر'],
       start() {
         const c = roadNear(pl().x, pl().z, 150, 260); S.step = 0;
         S.v = c ? TR.spawnAt('van', c.i, c.j, c.h, 'fleeing', { keep: true, mission: true, paint: G.hex(0xf2f2ee) }) : null;
@@ -122,7 +122,7 @@
         if (S.step === 0) {
           hud.meter('Van', S.v.hp / 150, 'var(--clay)');
           if (G.dist(S.v.x, S.v.z, pl().x, pl().z) > 700) return 'The van got away';
-          if (S.v.disabled || S.v.hp <= 0 || S.v.wreck) { S.step = 1; hud.meter(null); S.dyn = []; S.v.ai = null; const bx = S.v.x - Math.sin(S.v.th) * 4, bz = S.v.z - Math.cos(S.v.th) * 4; S.book = PK.add(bx, bz, 'book', 0, () => { S.step = 2; POL.setHeat(3); hud.objective('You have the ledger. Lose the <b>police</b>'); say('Idir', 'Got it. And now the whole commissariat knows.'); }); S.book.footOnly = true; target(bx, bz, 2, 'Ledger'); hud.objective('Grab the <b>ledger</b> on foot'); }
+          if (S.v.disabled || S.v.hp <= 0 || S.v.wreck) { S.step = 1; hud.meter(null); S.dyn = []; S.v.ai = null; const bx = S.v.x - Math.sin(S.v.th) * 4, bz = S.v.z - Math.cos(S.v.th) * 4; S.book = PK.add(bx, bz, 'book', 0, () => { S.step = 2; POL.setHeat(3); hud.objective('You have the ledger. Lose the <b>police</b>'); say('Idir', 'Ha houwa. W daba l-koumissariya kamla 3arfa.|ها هو. ودابا الكوميسارية كاملة عارفة'); }); S.book.footOnly = true; target(bx, bz, 2, 'Ledger'); hud.objective('Grab the <b>ledger</b> on foot'); }
         }
         if (S.step === 2) { clearTarget(); S.step = 3; }
         if (S.step === 3 && POL.heat === 0) { S.step = 4; target(M.poi.zineb.x, M.poi.zineb.z + 3, 3, 'Lalla Zineb'); hud.objective('Bring the ledger to <b>Lalla Zineb</b> in the souk'); }
@@ -132,12 +132,12 @@
     },
     {
       id: 'run', who: 'hamza', title: 'Red City Run', pay: 2500, need: ['ledger', 'rally', 'taxi'],
-      intro: ['The judge will see the ledger tonight — at the Menara pavilion, away from the city’s ears.', 'Le Notaire has sent his men. Whatever you drive, do not stop until you see the water.'],
+      intro: ['L-qadi ghaychouf d-dftar had l-lila — f l-Menara, b3id 3la wdnin l-mdina.|القاضي غيشوف الدفتر هاد الليلة، فالمنارة، بعيد على ودنين المدينة', 'Le Notaire sift rjalou. B ach ma kount ghadi, ma tw9efch htta tchouf l-ma.|لو نوطير صيفط رجالو. باش ما كنت غادي، ما توقفش حتى تشوف الما'],
       start() { S.step = 0; S.wave = 6; S.gang = []; target(M.poi.pavilion.x, M.poi.pavilion.z, 5, 'Menara pavilion'); hud.objective('Get the ledger to the <b>Menara pavilion</b>'); },
       blips() { return S.gang.filter(v => !v.gone && !v.wreck).map(v => ({ x: v.x, z: v.z, kind: 'target' })); },
       update(dt) {
         S.wave -= dt; S.gang = S.gang.filter(v => !v.gone);
-        if (S.wave <= 0 && S.gang.filter(v => !v.wreck).length < 3) { S.wave = 9; const c = roadNear(pl().x, pl().z, 70, 120, G.MASK.car); if (c) { const v = TR.spawnAt('gang', c.i, c.j, c.h, 'hunter', { mission: true }); if (v) { S.gang.push(v); if (S.gang.length === 1) say('Idir', 'Black 4×4s. Subtle, Mourad.'); } } }
+        if (S.wave <= 0 && S.gang.filter(v => !v.wreck).length < 3) { S.wave = 9; const c = roadNear(pl().x, pl().z, 70, 120, G.MASK.car); if (c) { const v = TR.spawnAt('gang', c.i, c.j, c.h, 'hunter', { mission: true }); if (v) { S.gang.push(v); if (S.gang.length === 1) say('Idir', '4×4 k7lin. Mstour bzaf a Mourad.|كاط كاط كحلين. مستور بزاف أ مراد'); } } }
         if (atTarget()) return true;
       },
       end() { for (const v of S.gang) if (!v.gone && v.ai) { v.ai.mode = 'traffic'; v.ai.mask = G.MASK.car; } }
@@ -181,7 +181,7 @@
     S = null; MS.active = null;
     if (reason === true) {
       MS.done.push(job.id); game.addCash(job.pay); hud.banner('JOB DONE', job.title + '  ·  +' + job.pay.toLocaleString('en') + ' DH', 'good', 4.5); if (G.audio) G.audio.sting(2);
-      if (job.id === 'run') { hud.clearSay(); say('Hamza', 'The judge has the ledger. Le Notaire is finished — and the riad is ours again.'); say('Hamza', 'Marrakech is yours, Idir. Drive it well.'); }
+      if (job.id === 'run') { hud.clearSay(); say('Hamza', 'D-dftar 3end l-qadi. Le Notaire sala — w r-riad rje3 lina.|الدفتر عند القاضي. لو نوطير سالا، والرياض رجع لينا'); say('Hamza', 'Mrrakch dyalek a Idir. Soug fiha mzyan.|مراكش ديالك أ إدير. سوق فيها مزيان'); }
       game.save();
     } else if (!silent && reason) { hud.banner('JOB FAILED', reason, 'bad', 4); if (G.audio) G.audio.sting(0); }
     MS.cool = 3; refreshContacts();

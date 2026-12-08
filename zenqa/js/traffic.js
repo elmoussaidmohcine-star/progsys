@@ -2,7 +2,7 @@
 // ZENQA — life on the streets: traffic and parked vehicles, AI drivers, pedestrians, police and heat.
 (function (G) {
   const M = G.map, T = G.T, Z = G.Z, clamp = G.clamp, V = G.veh, P = G.peds;
-  const TR = G.traffic = { t: 0, tp: 0, moving: 0, density: 1 };
+  const TR = G.traffic = { t: 0, tp: 0, moving: 0, density: 1, pedDensity: 1 };
   const POL = G.police = { heat: 0, pts: 0, unseen: 0, seen: false, t: 0, spawnT: 0, bfsT: 0, field: null, last: { x: 0, z: 0 }, lock: 0 };
   const LEVELS = [0, 8, 28, 60, 105, 160], EVADE = [0, 10, 15, 21, 28, 36];
 
@@ -206,7 +206,7 @@
   }
   function spawnPed() {
     const pl = G.player;
-    const c = candidateCell(G.MASK.ped, 38, 115); if (!c) return;
+    const hi = TR.pedDensity > 1.2, c = candidateCell(G.MASK.ped, hi ? 14 : 38, hi ? 68 : 115); if (!c) return;
     const i = c[0], j = c[1], t = M.type[M.idx(i, j)], zone = M.zone[M.idx(i, j)];
     const h = Math.floor(Math.random() * 4);
     let mm = -1; for (let q = 0; q < 4; q++) { const m = (h + q) % 4, a = i + G.DX[m], b = j + G.DZ[m]; if (M.inb(a, b) && (G.MASK.ped & (1 << M.type[M.idx(a, b)])) && !(M.flow[M.idx(i, j)] && !(M.flow[M.idx(i, j)] & (1 << m)))) { mm = m; break; } }
@@ -215,7 +215,7 @@
     const along = (Math.random() - 0.5) * 14;
     const x = G.cellX(i) + G.DX[r] * off + G.DX[mm] * along, z = G.cellZ(j) + G.DZ[r] * off + G.DZ[mm] * along;
     const d = G.dist(x, z, pl.x, pl.z);
-    if (d < 60 && G.col.los(x, z, pl.x, pl.z) && G.inView && G.inView(x, z)) return;
+    if (d < (hi ? 34 : 60) && G.col.los(x, z, pl.x, pl.z) && G.inView && G.inView(x, z)) return;
     const cop = (zone === Z.GUELIZ || zone === Z.JEMAA || zone === Z.HIVERNAGE || zone === Z.KOUTOUBIA) && Math.random() < 0.05 && POL.heat === 0;
     const p = P.add(x, z, cop ? 'cop' : 'civ', null, { state: 'walk', th: G.DIR_ANG[mm] }); if (!p) return;
     if (cop) p.cop = true;
@@ -246,10 +246,10 @@
       const p = P.list[k]; if (p.kind === 'player' || p.npc || p.keep || p.veh) continue;
       const d = G.dist(p.x, p.z, pl.x, pl.z);
       if (p.state !== 'cop') civ++;
-      if (d > 150 || (p.state === 'cop' && POL.heat === 0 && d > 60)) P.remove(p);
+      if (d > (TR.pedDensity > 1.2 ? 92 : 150) || (p.state === 'cop' && POL.heat === 0 && d > 60)) P.remove(p);
     }
-    const pw = Math.round(PED_TARGET[zone] * (zone === Z.JEMAA ? 1 + night * 0.15 : 1 - night * 0.45) * TR.density);
-    if (TR.tp <= 0) { TR.tp = 0.12; if (civ < pw && P.free.length > 8) spawnPed(); }
+    const pw = Math.round(PED_TARGET[zone] * (zone === Z.JEMAA ? 1 + night * 0.15 : 1 - night * 0.45) * TR.density * TR.pedDensity);
+    if (TR.tp <= 0) { TR.tp = 0.12; for (let q = 0; q < Math.ceil(TR.pedDensity) && civ + q < pw && P.free.length > 8; q++) spawnPed(); }
     // drive AI
     for (let k = 0; k < V.list.length; k++) {
       const v = V.list[k], a = v.ai; if (!a || v.wreck || v.driver === 'player') continue;

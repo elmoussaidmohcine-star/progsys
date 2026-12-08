@@ -1,7 +1,7 @@
 'use strict';
 // ZENQA — sound effects are synthesised with WebAudio; the radio plays real recordings (music/CREDITS.md).
 (function (G) {
-  const A = G.audio = { vol: 0.8, ctx: null, station: 0, stations: ['Gnawa — Jemaa el-Fna', 'Amazigh — Atlas', 'Aïta 1929 — Casablanca', 'Radio off'] };
+  const A = G.audio = { vol: 0.8, ctx: null, station: 0, stations: ['Gnawa — Jemaa el-Fna', 'Guembri & Lila', 'Amazigh — Atlas I', 'Amazigh — Atlas II', 'Aïta 1929 — Casablanca', 'Radio off'] };
   let ctx, master, noiseBuf, eng, skid, siren, music, nextNote = 0, stepN = 0, mel = 4, radioOn = false;
   const HIJAZ = [0, 1, 4, 5, 7, 8, 10, 12, 13, 16, 17, 19];
   const hz = n => 146.83 * Math.pow(2, n / 12);
@@ -55,15 +55,20 @@
     else[0, 2, 4, 7, 9, 11].forEach((s, k) => tone(0.2, 0.45, hz(HIJAZ[s] + 12), 0, 'triangle', k * 0.09));
   };
   A.horn = (x, z, bike, own) => { const a = (own ? 0.3 : att(x, z, 60) * 0.2); if (bike) tone(a, 0.28, 620, 600, 'square'); else { tone(a, 0.4, 415, 410, 'square'); tone(a, 0.4, 523, 518, 'square'); } };
-  A.nextStation = function () { A.station = (A.station + 1) % A.stations.length; const st = A.station, tr = st < LISTS.length ? LISTS[st][pos[st].k][1] : ''; G.hud.toast(A.stations[st], G.player.veh ? (tr ? '♪ ' + tr : 'Radio') : 'Radio (plays in vehicles)'); };
+  A.everywhere = false;
+  A.setStation = function (k, quiet) { const n = A.stations.length; A.station = ((k % n) + n) % n; const st = A.station, tr = st < LISTS.length ? LISTS[st][pos[st].k][1] : ''; if (!quiet) G.hud.toast(A.stations[st], G.player.veh || A.everywhere ? (tr ? '♪ ' + tr : 'Radio') : 'Plays in vehicles — or turn on “Music on foot” in the pause menu'); if (G.ui && G.ui.saveSettings) G.ui.saveSettings(); };
+  A.nextStation = function () { A.setStation(A.station + 1); };
+  A.nextTrack = function () { const st = A.station; if (st >= LISTS.length) return; pos[st].k = (pos[st].k + 1) % LISTS[st].length; pos[st].t = 0; if (cur === st) load(st, true); };
   for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => { }); }, true);
 
   // --- generative radio: darbuka pattern + plucked melody in Hijaz
-  A.shot = (x, z, own) => { const a = own ? 0.9 : att(x, z, 110) * 0.6; noise(a, 0.16, 2400, 'lowpass'); noise(a * 0.5, 0.05, 6000, 'highpass'); tone(a * 0.8, 0.12, 160, 45, 'triangle'); };
+  A.shot = (x, z, own, k) => { const a = (own ? 0.9 : att(x, z, 110) * 0.6) * (k || 1); noise(a, 0.16, 2400, 'lowpass'); noise(a * 0.5, 0.05, 6000, 'highpass'); tone(a * 0.8, 0.12, 160, 45, 'triangle'); };
   // --- radio: real recordings (see music/CREDITS.md)
   const LISTS = [
-    [['music/gnawa16.mp3', 'Maâlem Kouyou — Jemaa el-Fna'], ['music/guembri.mp3', 'Maâlem Amam — Luksa'], ['music/gnawa07.mp3', 'Maâlem Kouyou — Jemaa el-Fna'], ['music/lila.mp3', 'Maâlem Aziz Arradi — Tbel']],
-    [['music/amazigh11.mp3', 'Amazigh Festival — Atlas'], ['music/amazigh8.mp3', 'Amazigh Festival — Atlas']],
+    [['music/gnawa16.mp3', 'Maâlem Kouyou — Jemaa el-Fna (16)'], ['music/gnawa24.mp3', 'Maâlem Kouyou — Jemaa el-Fna (24)'], ['music/gnawa07.mp3', 'Maâlem Kouyou — Jemaa el-Fna (07)']],
+    [['music/guembri.mp3', 'Maâlem Amam — Luksa'], ['music/lila11.mp3', 'Maâlem Aziz Arradi — Soyo Kaminala'], ['music/guembri01.mp3', 'Maâlem Amam — Guembri solo'], ['music/lila.mp3', 'Maâlem Aziz Arradi — Tbel']],
+    [['music/amazigh11.mp3', 'Amazigh Festival 2 — 11'], ['music/amazigh7.mp3', 'Amazigh Festival 2 — 7'], ['music/amazigh8.mp3', 'Amazigh Festival 2 — 8'], ['music/amazigh10.mp3', 'Amazigh Festival 2 — 10']],
+    [['music/amazigh1.mp3', 'Amazigh Festival 1 — 1'], ['music/amazigh3.mp3', 'Amazigh Festival 1 — 3'], ['music/amazigh5.mp3', 'Amazigh Festival 1 — 5']],
     [['music/aita1929.mp3', 'Chikha Aicha El Hertitia — Âaita Baidaouiya']]
   ];
   const pos = LISTS.map(() => ({ k: 0, t: 0 }));
@@ -79,7 +84,7 @@
     const tr = LISTS[si][pos[si].k]; failed = false; el.src = tr[0];
     const seek = pos[si].t; if (seek > 1) el.addEventListener('loadedmetadata', () => { try { el.currentTime = seek; } catch (e) { } }, { once: true });
     const p = el.play(); if (p && p.catch) p.catch(() => { });
-    A.track = tr[1]; if (announce && G.player.veh && G.hud) G.hud.toast(A.stations[si], '♪ ' + tr[1]);
+    A.track = tr[1]; if (announce && (G.player.veh || A.everywhere) && G.hud) G.hud.toast(A.stations[si], '♪ ' + tr[1]);
   }
   function radio(si, vol) {
     ensureEl();
@@ -110,6 +115,7 @@
     let si = -1, mg = 0;
     if (play && !paused) {
       if (v && !v.def.cop && A.station < LISTS.length) { si = A.station; mg = 0.9; }
+      else if (!v && A.everywhere && A.station < LISTS.length) { si = A.station; mg = 0.7; }
       else if (!v) { const d = G.dist(pl.x, pl.z, 200, -100); if (d < 130) { si = 0; mg = 0.75 * (1 - d / 130); } }
     }
     radio(si, mg);

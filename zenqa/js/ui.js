@@ -76,7 +76,7 @@
   hud.objective = t => { if (!t) { el.obj.classList.add('hidden'); return; } el.obj.innerHTML = t; el.obj.classList.remove('hidden'); };
   hud.timer = s => { if (s == null) { el.timer.classList.add('hidden'); return; } const m = Math.floor(s / 60), ss = Math.floor(s % 60); el.timer.textContent = m + ':' + (ss < 10 ? '0' : '') + ss; el.timer.classList.toggle('low', s < 15); el.timer.classList.remove('hidden'); };
   hud.meter = (label, v, col) => { if (label == null) { el.meter.classList.add('hidden'); return; } el.meter.classList.remove('hidden'); el.meter.querySelector('span').textContent = label; const b = el.meter.querySelector('i'); b.style.width = Math.round(G.clamp(v, 0, 1) * 100) + '%'; b.style.background = col || (v < 0.3 ? 'var(--clay)' : 'var(--mint)'); };
-  hud.say = (who, text, dur) => { subQ.push({ who, text, dur: dur || Math.max(2.6, text.length * 0.058) }); };
+  hud.say = (who, text, dur) => { const q = text.split('|'); subQ.push({ who, text: q[0], ar: q[1], dur: dur || Math.max(2.6, q[0].length * 0.062) }); };
   hud.clearSay = () => { subQ.length = 0; subT = 0; el.sub.textContent = ''; };
   hud.update = function (dt) {
     const pl = G.player; if (!pl || game.state === 'title') return;
@@ -85,7 +85,7 @@
     if (cashT > 0) { cashT -= dt; if (cashT <= 0) el.cashd.style.opacity = 0; }
     if (flashT > 0) { flashT -= dt; if (flashT <= 0) { el.flash.style.transition = 'opacity .5s'; el.flash.style.opacity = 0; } }
     if (subT > 0) { subT -= dt; if (subT <= 0) el.sub.textContent = ''; }
-    if (subT <= 0 && subQ.length) { const s = subQ.shift(); el.sub.innerHTML = ''; if (s.who) { const b = document.createElement('b'); b.textContent = s.who + ':'; el.sub.appendChild(b); } el.sub.appendChild(document.createTextNode(s.text)); subT = s.dur; }
+    if (subT <= 0 && subQ.length) { const s = subQ.shift(); el.sub.innerHTML = ''; if (s.who) { const b = document.createElement('b'); b.textContent = s.who + ':'; el.sub.appendChild(b); } el.sub.appendChild(document.createTextNode(s.text)); subT = s.dur; if (s.ar && G.extras && G.extras.speak) G.extras.speak(s.ar, s.who === 'Idir' ? 0.9 : 1.1, 1, true); }
     if (shownCash !== pl.cash) { const d = pl.cash - shownCash, stp = Math.abs(d) < 3 || shownCash < 0 ? d : Math.sign(d) * Math.ceil(Math.abs(d) * 0.2); shownCash += stp; if (shownCash < 0) shownCash = pl.cash; el.cash.firstChild.textContent = shownCash.toLocaleString('en'); }
     const h = Math.floor(game.hour), m = Math.floor((game.hour % 1) * 60); el.clock.textContent = 'Day ' + game.day + ' · ' + (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
     el.hp.style.width = Math.max(0, pl.hp) + '%';
@@ -112,8 +112,17 @@
     if (on && (game.state === 'play' || game.state === 'pause')) { show('pause', false); game.state = 'map'; unlock(); drawBig(); show('mapscr', true); $('b-mapclose').focus(); }
     else if (!on && game.state === 'map') ui.pause(false);
   };
+  const PEDK = [0.5, 1, 2.2, 4];
+  ui.set = { ped: 1, foot: false, voice: true, station: 0 };
+  try { const o = JSON.parse(localStorage.getItem('zenqa-settings') || 'null'); if (o) Object.assign(ui.set, o); } catch (e) { }
+  ui.applySettings = function () { G.traffic.pedDensity = PEDK[ui.set.ped] || 1; if (G.audio) G.audio.everywhere = !!ui.set.foot; if (G.extras) G.extras.voice = !!ui.set.voice; };
+  ui.saveSettings = function () { if (G.audio) ui.set.station = G.audio.station; try { localStorage.setItem('zenqa-settings', JSON.stringify(ui.set)); } catch (e) { } };
   function refreshPause() {
     for (const b of $('q-seg').children) b.classList.toggle('on', +b.dataset.q === game.quality);
+    for (const b of $('p-seg').children) b.classList.toggle('on', +b.dataset.p === ui.set.ped);
+    for (const b of $('m-seg').children) b.classList.toggle('on', +b.dataset.m === (ui.set.foot ? 1 : 0));
+    for (const b of $('v-seg').children) b.classList.toggle('on', +b.dataset.v === (ui.set.voice ? 1 : 0));
+    if (G.audio) $('s-name').textContent = G.audio.stations[G.audio.station];
     const st = game.stats, done = G.missions ? G.missions.done.length : 0, tot = G.missions ? G.missions.total : 7;
     const ch = Object.keys(game.flags).filter(k => k.indexOf('charm') === 0).length;
     $('stats').textContent = 'Jobs done ' + done + ' / ' + tot + '  ·  Khamsa charms ' + ch + ' / 24  ·  ' + st.km.toFixed(1) + ' km driven  ·  ' + st.fares + ' taxi fares  ·  arrested ' + st.busted + '×';
@@ -175,9 +184,15 @@
     $('b-mapclose').addEventListener('click', () => ui.map(false));
     $('b-quit').addEventListener('click', () => { hud.fade(true, () => { if (G.missions) G.missions.fail(null, true); G.traffic.clear(false); G.police.setHeat(0); game.toTitle(); ui.title(); hud.fade(false); }); });
     $('q-seg').addEventListener('click', e => { const q = e.target.dataset.q; if (q === undefined) return; game.autoQ = false; game.setQuality(+q); refreshPause(); });
+    $('p-seg').addEventListener('click', e => { const q = e.target.dataset.p; if (q === undefined) return; ui.set.ped = +q; ui.applySettings(); ui.saveSettings(); refreshPause(); });
+    $('m-seg').addEventListener('click', e => { const q = e.target.dataset.m; if (q === undefined) return; ui.set.foot = q === '1'; ui.applySettings(); ui.saveSettings(); refreshPause(); });
+    $('v-seg').addEventListener('click', e => { const q = e.target.dataset.v; if (q === undefined) return; ui.set.voice = q === '1'; ui.applySettings(); ui.saveSettings(); refreshPause(); if (ui.set.voice && G.extras) { if (G.extras.hasVoice()) G.extras.speak('السلام عليكم، مرحبا بيك فمراكش', 1, 1, true); else hud.toast('No Arabic voice on this device', 'Darija stays as text bubbles'); } });
+    $('s-seg').addEventListener('click', e => { const q = e.target.dataset.s; if (q === undefined || !G.audio) return; if (q === '2') G.audio.nextTrack(); else if (q !== '0') G.audio.setStation(G.audio.station + (+q), true); ui.saveSettings(); refreshPause(); });
     $('vol').addEventListener('input', e => { if (G.audio) G.audio.setVol(e.target.value / 100); });
     addEventListener('blur', () => { if (game.state === 'play') ui.pause(true); });
     document.addEventListener('visibilitychange', () => { if (document.hidden && game.state === 'play') ui.pause(true); });
+    if (G.audio && ui.set.station >= 0 && ui.set.station < G.audio.stations.length) G.audio.station = ui.set.station;
+    ui.applySettings();
     bindTouch();
     ui.title();
   };
