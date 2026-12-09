@@ -142,6 +142,7 @@
       scene.add(im); P.mesh[n] = im;
     }
     for (let k = P.MAX - 1; k >= 0; k--) P.free.push(k);
+    if (G.pedModels) G.pedModels.init(scene, P.MAX);
   };
   P.makeLook = function (kind, zone, r) {
     r = r || Math.random;
@@ -214,7 +215,7 @@
   }
   P.pose = function (p) {
     const k = p.slot, L = p.look;
-    if (p.hide) { for (const n of PARTS) P.mesh[n].setMatrixAt(k, ZERO); return; }
+    if (p.hide) { for (const n of PARTS) P.mesh[n].setMatrixAt(k, ZERO); p.pmOn = false; return; }
     const down = p.state === 'down' || p.state === 'dead';
     const sp = p.speed, run = clamp(sp / 5.5, 0, 1);
     let amp = clamp(sp / 2.2, 0, 1) * (0.5 + run * 0.4), sw = Math.sin(p.phase) * amp, cw = Math.cos(p.phase);
@@ -228,7 +229,14 @@
     if (p.handsUp) { aa = ab = Math.PI * 0.92; ea = eb = 0.25; }
     if (p.state === 'flee' && !p.handsUp) { aa *= 1.3; ab *= 1.3; }
     if (down) { tilt = -Math.PI / 2 * clamp(p.tilt, 0, 1); la = 0.15; lb = -0.25; ka = 0.3; kb = 0.1; aa = -0.6; ab = 0.5; ea = eb = -0.4; az = 0.55; bob = 0; rootY = 0.13 * clamp(p.tilt, 0, 1); }
-    e.set(tilt, p.th, lean, 'YXZ'); q.setFromEuler(e); v.set(p.x, p.y + bob + rootY, p.z); s.set(L.s, L.s, L.s); root.compose(v, q, s);
+    const PM = G.pedModels; let mi = null;
+    if (PM && PM.on) { if (L.m == null) L.m = PM.pick(p); mi = L.m; }
+    const sc = mi != null ? 0.955 * clamp(L.fem ? L.s / 0.95 : L.s, 0.96, 1.04) : L.s;
+    e.set(tilt, p.th, lean, 'YXZ'); q.setFromEuler(e); v.set(p.x, p.y + bob + rootY, p.z); s.set(sc, sc, sc); root.compose(v, q, s);
+    if (mi != null) {
+      if (!p.pmOn) { p.pmOn = true; for (const n of PARTS) P.mesh[n].setMatrixAt(k, ZERO); }
+      PM.write(k, mi, root, aa, ab, ea, eb, la, lb, ka, kb, az); return;
+    }
     const fw = L.fem ? 0.9 : 1;
     part('torso', k, 0, 1.46, 0, 0, 0, 0.45 * fw, 0.62, 0.25);
     part('head', k, 0, 1.49, 0.005, 0, 0, 0.205, 0.25, 0.225, 0.125);
@@ -248,7 +256,7 @@
       case 5: part('hat5', k, 0, 1.69, 0, 0, 0, 0.52, 0.14, 0.52, 0.06); break;
     }
   };
-  P.flush = function () { for (const n of PARTS) P.mesh[n].instanceMatrix.needsUpdate = true; };
+  P.flush = function () { for (const n of PARTS) P.mesh[n].instanceMatrix.needsUpdate = true; if (G.pedModels) G.pedModels.flush(P.list); };
 
   // ---------------------------------------------------------------- navigation on the pavement network
   function navStart(p, i, j, h) {
