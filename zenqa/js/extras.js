@@ -133,7 +133,7 @@
     if (!pl.veh && pl.down <= 0) for (const s of X.shops) {
       if (s.greet > 0) s.greet -= dt;
       if (G.dist(s.cx, s.cz, pl.x, pl.z) > 2.3) continue;
-      if (s.greet <= 0) { s.greet = 40; hud.say('Moul l’hanout', GREET[Math.floor(Math.random() * GREET.length)]); }
+      if (s.greet <= 0) { s.greet = 40; hud.say('Moul l’hanout', GREET[Math.floor(Math.random() * GREET.length)]); if (s.ped) { s.ped.vox = 'M1'; X.say(s.ped, 'busy'); } }
       X.near = s; return;
     }
     X.near = null;
@@ -160,38 +160,44 @@
     }
   };
   // ---------------------------------------------------------------- Darija street talk
-  // real recordings of Moroccan speakers (Lingua Libre, see voices/CREDITS.md), played in space around the player
-  const VOX = G.VOX || {};
-  let ambT = 2, copT = 2, crashT = 0;
+  // One voice at a time. Roughly one passer-by in seven is a talker: walk up to them and they answer
+  // (they never start a conversation). Each talker keeps one recorded voice (see voices/CREDITS.md).
+  const VOX = G.VOX || {}, FEM = ['F1', 'F2', 'F3', 'F4'], MASC = ['M1', 'M2', 'M3'];
+  let lastNear = null;
   X.voice = true;
-  X.bark = function (p, cat, force) {
-    if (!X.voice || !G.audio || !G.audio.voice || !p || (p.sayT > 0 && !force)) return;
-    const L = VOX[cat]; if (!L || !L.length) return;
-    const pl = G.player; if (G.dist(p.x, p.z, pl.x, pl.z) > 40) return;
-    if (p.vp === undefined) p.vp = 0.93 + Math.random() * 0.16;
-    p.sayT = 4 + Math.random() * 3;
-    G.audio.voice('voices/' + L[(Math.random() * L.length) | 0] + '.mp3', p.x, p.z, p.vp, force ? 1.3 : 1);
+  function voiceOf(p) { if (!p.vox) { const L = p.look && p.look.fem ? FEM : MASC; p.vox = L[(Math.random() * L.length) | 0]; } return p.vox; }
+  X.say = function (p, cat) {
+    if (!X.voice || !G.audio || !G.audio.voice || G.audio.voiceBusy()) return false;
+    const set = (VOX[voiceOf(p)] || {})[cat]; if (!set || !set.length) return false;
+    const h = game.hour, ok = set.filter(l => !l[1] || (l[1] === 'am' && h >= 5 && h < 12) || (l[1] === 'pm' && h >= 17 && h < 22) || (l[1] === 'n' && (h >= 22 || h < 4)));
+    if (!ok.length) return false;
+    let l = ok[(Math.random() * ok.length) | 0]; if (l[0] === p.lastLine && ok.length > 1) l = ok[(ok.indexOf(l) + 1) % ok.length];
+    p.lastLine = l[0]; G.audio.voice('voices/' + l[0] + '.mp3', p.x, p.z);
+    return true;
   };
-  X.jacked = function (v) { let best = null, bd = 9; for (const p of P.list) { if (p.kind === 'player' || p.npc || p.state === 'dead') continue; const d = G.dist(p.x, p.z, v.x, v.z); if (d < bd) { bd = d; best = p; } } if (best) X.bark(best, best.kind === 'cop' ? 'cop' : 'jack', true); };
+  X.bark = function () { };
+  X.jacked = function (v) { let best = null, bd = 9; for (const p of P.list) { if (p.kind !== 'civ' || p.npc || p.state === 'dead') continue; const d = G.dist(p.x, p.z, v.x, v.z); if (d < bd) { bd = d; best = p; } } if (best) X.say(best, 'angry'); };
   function initTalk() {
     if (X.talkOn) return; X.talkOn = true;
-    const scare0 = P.scare; P.scare = function (x, z, r, strong) { scare0(x, z, r, strong); let n = 0; for (const p of P.list) { if (n >= 2) break; if (p.kind === 'civ' && p.state === 'flee' && !p.npc && G.dist(p.x, p.z, x, z) < r && Math.random() < 0.5) { X.bark(p, 'flee'); n++; } } };
-    const hurt0 = G.onPedHurt; G.onPedHurt = function (p, dmg, by) { if (hurt0) hurt0(p, dmg, by); if (p.kind !== 'player' && p.hp > 0 && by === G.player) X.bark(p, p.kind === 'cop' ? 'cop' : 'hurt', true); };
-    const imp0 = G.onVehicleImpact; G.onVehicleImpact = function (v, imp, other) { if (imp0) imp0(v, imp, other); if (crashT <= 0 && imp > 3 && other && other.ai && other.ai.mode === 'traffic' && v.driver === 'player') { crashT = 2.5; X.bark(other, 'crash', true); } };
+    const hurt0 = G.onPedHurt; G.onPedHurt = function (p, dmg, by) { if (hurt0) hurt0(p, dmg, by); if (p.kind === 'civ' && !p.npc && p.hp > 0 && by === G.player && Math.random() < 0.6) X.say(p, 'angry'); };
   }
   function talk(dt) {
-    const pl = G.player; crashT -= dt;
-    for (const p of P.list) if (p.sayT > 0) p.sayT -= dt;
-    for (const v of V.list) if (v.sayT > 0) v.sayT -= dt;
-    ambT -= dt;
-    if (ambT <= 0) {
-      let n = 0, pick = null;
-      for (const p of P.list) { if (p.kind !== 'civ' || p.npc || p.veh || p.state === 'dead' || p.state === 'down' || p.state === 'flee' || p.sayT > 0) continue; if (G.dist(p.x, p.z, pl.x, pl.z) > 22) continue; n++; if (Math.random() * n < 1) pick = p; }
-      ambT = (0.5 + Math.random() * 1.6) * (n > 8 ? 0.6 : n > 3 ? 1 : 1.8) * (pl.veh ? 2 : 1);
-      if (pick) X.bark(pick, 'amb');
+    const pl = G.player; if (pl.veh || pl.down > 0) { lastNear = null; return; }
+    let best = null, bd = 2.3;
+    for (const p of P.list) {
+      if (p.saidT > 0) p.saidT -= dt;
+      if (p.kind !== 'civ' || p.npc || p.veh || (p.state !== 'walk' && p.state !== 'idle')) continue;
+      const d = G.dist(p.x, p.z, pl.x, pl.z); if (d < bd) { bd = d; best = p; }
     }
-    copT -= dt;
-    if (copT <= 0 && POL.heat > 0) { copT = 2.5 + Math.random() * 2; for (const p of P.list) if (p.kind === 'cop' && !p.veh && p.state !== 'dead' && p.state !== 'down' && G.dist(p.x, p.z, pl.x, pl.z) < 32) { X.bark(p, 'cop'); break; } }
+    if (best && best !== lastNear) {
+      if (best.talker === undefined) best.talker = Math.random() < 1 / 7;
+      if (best.talker && !(best.saidT > 0) && !pl.aim && X.say(best, best.greeted ? 'busy' : 'greet')) {
+        best.greeted = true; best.saidT = 60;
+        // stop and turn to the player while answering
+        best.th = Math.atan2(pl.x - best.x, pl.z - best.z); if (best.state === 'walk') { best.state = 'idle'; best.t = 2.2; }
+      }
+    }
+    lastNear = best;
   }
   X.frame = function (dt) {
     const pl = G.player, play = game.state === 'play';

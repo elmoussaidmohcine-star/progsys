@@ -3,7 +3,8 @@
 (function (G) {
   const hex = G.hex, clamp = G.clamp, M = G.map, T = G.T, Z = G.Z;
   const P = G.peds = { list: [], MAX: 230, free: [] };
-  const PARTS = ['torso', 'head', 'armL', 'armR', 'foreL', 'foreR', 'handL', 'handR', 'legL', 'legR', 'shinL', 'shinR', 'robe', 'hat1', 'hat2', 'hat3', 'hat5'];
+  const PARTS = ['torso', 'head', 'armL', 'armR', 'foreL', 'foreR', 'handL', 'handR', 'legL', 'legR', 'shinL', 'shinR', 'robe', 'hat1', 'hat2', 'hat3', 'hat5', 'hair', 'hairL', 'beard'];
+  const HAIRS = [[0.07, 0.06, 0.06], [0.07, 0.06, 0.06], [0.13, 0.09, 0.07], [0.22, 0.14, 0.09], [0.45, 0.44, 0.43], [0.8, 0.8, 0.78]];
   const SKIN = [0xe0b08a, 0xc98f62, 0xa8754f, 0x8a5a3a, 0xf0c8a8].map(hex);
   const ROBES = [0xe9e2d0, 0x8a6a4a, 0x4a5a6a, 0x9a3a3a, 0x3a6a5a, 0xd9c7a0, 0x2a2a35, 0xb8b0a0].map(hex);
   const KAFTAN = [0xd9487a, 0x2f9a94, 0x7a3a9a, 0xe2b93b, 0x2f5fb3, 0xe9e2d0, 0xc9482a].map(hex);
@@ -13,42 +14,121 @@
   // part meshes are modelled in a unit box (±0.5) and stretched per instance; vertex colours shade hair, shoes, faces
   function partGeos() {
     const MB = G.carModels.MB, W = [1, 1, 1], g = {}, D = 2;
-    const ell = (y, rx, rz, n) => { const o = []; for (let k = 0; k < n; k++) { const a = k / n * 6.2832; o.push([Math.sin(a) * rx, y, Math.cos(a) * rz]); } return o; };
-    const limb = (r0, r1, n, shoe) => {
-      const mb = new MB(), ys = [0.5, 0.44, 0.1, -0.3, -0.44, -0.5], rs = [r0 * 0.6, r0, (r0 + r1) / 2 * 1.04, r1 * 1.02, r1, r1 * 0.6];
-      mb.rings(ys.map((y, k) => ell(y, rs[k], rs[k], n)), W, D, { cap0: true, cap1: true, colAt: shoe ? (ri) => ri >= 4 ? [0.2, 0.18, 0.17] : W : null });
-      if (shoe) mb.ball(0, -0.455, 0.42, 0.44, 0.075, 0.82, [0.2, 0.18, 0.17], D, 8);
+    const ell = (y, rx, rz, n, zo) => { const o = []; for (let k = 0; k < n; k++) { const a = k / n * 6.2832; o.push([Math.sin(a) * rx, y, Math.cos(a) * rz + (zo || 0)]); } return o; };
+    const SHOE = [0.17, 0.15, 0.14], SOLE = [0.08, 0.08, 0.08];
+    const limb = (r0, r1, n, shoe, top) => {
+      const mb = new MB(), ys = [0.5, 0.47, 0.4, 0.1, -0.3, -0.44, -0.5], rs = [r0 * 0.5, r0 * 0.86, r0 * (top || 1.0), (r0 + r1) / 2 * 1.04, r1 * 1.02, r1, r1 * 0.6];
+      mb.rings(ys.map((y, k) => ell(y, rs[k], rs[k], n)), W, D, { cap0: true, cap1: true, colAt: shoe ? (ri) => ri >= 5 ? SHOE : W : (ri) => ri === 0 ? [0.86, 0.86, 0.86] : W });
+      if (shoe) {
+        // shoe: upper, toe cap and a flat sole
+        mb.ball(0, -0.44, 0.34, 0.43, 0.085, 0.86, SHOE, D, 10);
+        mb.ball(0, -0.425, 0.02, 0.4, 0.1, 0.5, SHOE, D, 8);
+        mb.rings([ell(-0.475, 0.44, 0.9, 12, 0.34), ell(-0.5, 0.44, 0.9, 12, 0.34)], SOLE, D, { cap0: true, cap1: true });
+      }
       return mb.build();
     };
-    g.armL = g.armR = limb(0.5, 0.42, 8); g.foreL = g.foreR = limb(0.46, 0.36, 8); g.legL = g.legR = limb(0.5, 0.42, 9); g.shinL = g.shinR = limb(0.46, 0.33, 9, true);
+    g.armL = g.armR = limb(0.5, 0.4, 10, false, 1.0); g.foreL = g.foreR = limb(0.44, 0.33, 10); g.legL = g.legR = limb(0.5, 0.42, 12); g.shinL = g.shinR = limb(0.46, 0.31, 12, true);
+    // torso: neck opening, sloped shoulders, chest, waist, hips; a little shading under the arms and at the collar
     let mb = new MB();
-    mb.rings([ell(0.5, 0.3, 0.3, 12), ell(0.44, 0.49, 0.42, 12), ell(0.2, 0.5, 0.5, 12), ell(-0.15, 0.42, 0.44, 12), ell(-0.42, 0.45, 0.47, 12), ell(-0.5, 0.36, 0.4, 12)], W, D, { cap0: true, cap1: true });
+    {
+      const T = [[0.5, 0.17, 0.22, 0, 0.8], [0.475, 0.36, 0.34, 0, 0.9], [0.435, 0.48, 0.43, 0, 1], [0.36, 0.5, 0.48, 0, 1], [0.24, 0.5, 0.5, 0.03, 1], [0.1, 0.47, 0.5, 0.04, 0.97], [-0.06, 0.43, 0.47, 0.03, 0.94], [-0.2, 0.42, 0.46, 0.01, 0.94], [-0.34, 0.44, 0.48, 0, 0.97], [-0.45, 0.46, 0.5, 0, 1], [-0.5, 0.4, 0.44, 0, 0.9]];
+      mb.rings(T.map(q => ell(q[0], q[1], q[2], 16, q[3])), W, D, { cap0: true, cap1: true, colAt: (ri, qi) => { const sh = T[ri][4], side = Math.abs(Math.sin(qi / 16 * 6.2832)); const k = sh * (ri >= 3 && ri <= 6 ? 1 - side * 0.1 : 1); return [k, k, k]; } });
+    }
     g.torso = mb.build();
-    mb = new MB(); const HAIR = [0.17, 0.13, 0.11];
-    { // head: skull, hair cap, neck, simple face
-      const seg = 12, rn = 8, R = [];
-      for (let j = 1; j < rn; j++) { const ph = j / rn * Math.PI, y = Math.cos(ph) * 0.5, s = Math.sin(ph) * 0.5, r = []; for (let k = 0; k < seg; k++) { const a = k / seg * 6.2832; const jaw = y < -0.1 ? 1 - (-0.1 - y) * 0.55 : 1; r.push([Math.sin(a) * s * jaw, y, Math.cos(a) * s * (y < -0.1 && Math.cos(a) > 0 ? 1 : jaw)]); } R.push(r); }
-      mb.rings(R, W, D, { cap0: true, cap1: true, colAt: (ri, qi) => { const a = qi / seg * 6.2832, front = Math.cos(a); return ri <= 1 || (ri <= 2 && front < 0.75) || (ri <= 4 && front < -0.05) ? HAIR : W; } });
-      mb.rings([ell(-0.4, 0.2, 0.22, 8).map(q => [q[0], q[1], q[2] - 0.05]), ell(-0.78, 0.22, 0.24, 8).map(q => [q[0], q[1], q[2] - 0.05])], [0.9, 0.9, 0.9], D, {});
-      for (const sd of [-1, 1]) { mb.ball(sd * 0.19, 0.03, 0.44, 0.06, 0.045, 0.03, [0.08, 0.06, 0.06], D, 6); mb.box(sd * 0.19 - 0.09, 0.12, 0.43, sd * 0.19 + 0.09, 0.15, 0.47, HAIR, D); mb.ball(sd * 0.5, -0.02, 0.0, 0.05, 0.1, 0.07, [0.92, 0.9, 0.9], D, 6); }
-      mb.ball(0, -0.08, 0.5, 0.06, 0.1, 0.07, [0.94, 0.92, 0.92], D, 6); mb.box(-0.1, -0.27, 0.42, 0.1, -0.245, 0.455, [0.55, 0.35, 0.33], D);
+
+    // ---- head. One surface function gives the skull + face; hair, beard and scarf are shells around it.
+    const gauss = (a, y, a0, y0, sa, sy) => { const da = Math.atan2(Math.sin(a - a0), Math.cos(a - a0)); return Math.exp(-(da * da) / (2 * sa * sa) - ((y - y0) * (y - y0)) / (2 * sy * sy)); };
+    const surf = (a, y, off, plain) => {
+      const pw = y > 0 ? 2.2 : 2.5, s = 0.5 * Math.pow(Math.max(0, 1 - Math.pow(2 * Math.abs(y), pw)), 1 / pw);
+      const front = Math.cos(a), side = Math.sin(a), low = y < -0.05 ? -0.05 - y : 0;
+      let rx = s * (1 - low * 0.66) * 0.97, rz = s * (front > 0 ? (1 - low * 0.2) * 0.95 : 1.04 - low * 0.5);
+      let b = off || 0;
+      if (!plain) {
+        b += 0.05 * gauss(a, y, 0, 0.0, 0.13, 0.1) + 0.15 * gauss(a, y, 0, -0.125, 0.16, 0.055);        // nose bridge + tip
+        b += 0.028 * gauss(a, y, 0, 0.115, 0.6, 0.035);                                                   // brow
+        b -= 0.045 * (gauss(a, y, 0.43, 0.025, 0.19, 0.05) + gauss(a, y, -0.43, 0.025, 0.19, 0.05));      // eye sockets
+        b += 0.022 * (gauss(a, y, 0.8, -0.09, 0.25, 0.08) + gauss(a, y, -0.8, -0.09, 0.25, 0.08));        // cheekbones
+        b += 0.04 * gauss(a, y, 0, -0.275, 0.3, 0.04) + 0.035 * gauss(a, y, 0, -0.41, 0.35, 0.06);        // lips, chin
+      }
+      return [side * (rx + b), y, front * (rz + b)];
+    };
+    // grid of quads over (angle, height) where keep() is true
+    const shell = (mb, AS, YS, pos, colAt, keep) => {
+      const id = YS.map(y => AS.map(a => mb.v(...pos(a, y), colAt(a, y))));
+      for (let j = 0; j < YS.length - 1; j++) for (let k = 0; k < AS.length - 1; k++) {
+        if (keep && !keep((AS[k] + AS[k + 1]) / 2, (YS[j] + YS[j + 1]) / 2)) continue;
+        const cy = (YS[j] + YS[j + 1]) / 2;
+        mb.tri(id[j][k], id[j][k + 1], id[j + 1][k + 1], D, 0, cy, 0); mb.tri(id[j][k], id[j + 1][k + 1], id[j + 1][k], D, 0, cy, 0);
+      }
+    };
+    const NS = 36, ANG = []; for (let k = 0; k <= NS; k++) ANG.push(-Math.PI + k / NS * 6.28319);
+    const YH = [0.497, 0.47, 0.42, 0.35, 0.27, 0.2, 0.15, 0.125, 0.1, 0.07, 0.045, 0.02, -0.005, -0.04, -0.08, -0.12, -0.155, -0.19, -0.225, -0.255, -0.275, -0.295, -0.33, -0.37, -0.41, -0.45, -0.485, -0.499];
+    const BROW = [0.2, 0.15, 0.13], LIP = [0.84, 0.6, 0.6], MOUTH = [0.42, 0.24, 0.24];
+    mb = new MB();
+    shell(mb, ANG, YH, (a, y) => surf(a, y, 0), (a, y) => {
+      const aa = Math.abs(a);
+      if (y > 0.085 && y < 0.14 && aa > 0.2 && aa < 0.66) return BROW;
+      if (Math.abs(y + 0.275) < 0.008 && aa < 0.27) return MOUTH;
+      if (y < -0.24 && y > -0.31 && aa < 0.3 - Math.abs(y + 0.275) * 1.5) return LIP;
+      let k = 1 - 0.14 * gauss(aa, y, 0.43, 0.03, 0.2, 0.05) - 0.07 * gauss(a, y, 0, -0.19, 0.2, 0.03);   // socket and under-nose shade
+      if (y > 0.3) k *= 0.93;
+      const warm = 0.05 * gauss(aa, y, 0.75, -0.12, 0.3, 0.08);
+      return [k + warm, k - warm * 0.4, k - warm * 0.5];
+    });
+    // neck
+    mb.rings([ell(-0.36, 0.25, 0.27, 12, -0.06), ell(-0.6, 0.23, 0.25, 12, -0.06), ell(-0.8, 0.27, 0.28, 12, -0.05)], [0.9, 0.9, 0.9], D, {});
+    // eyes: white, iris, upper lid; ears; nostrils
+    const EW = [1.18, 1.62, 2.2], IRIS = [0.2, 0.15, 0.13];
+    for (const sd of [-1, 1]) {
+      const e0 = surf(sd * 0.43, 0.025, 0);
+      mb.ball(e0[0], 0.025, e0[2] - 0.012, 0.075, 0.036, 0.03, EW, D, 8);
+      mb.ball(e0[0] + sd * 0.004, 0.025, e0[2] + 0.012, 0.034, 0.034, 0.014, IRIS, D, 8);
+      mb.ball(e0[0], 0.052, e0[2] - 0.004, 0.085, 0.022, 0.034, [0.9, 0.9, 0.9], D, 8);
+      mb.ball(sd * 0.47, -0.03, -0.02, 0.05, 0.1, 0.07, [0.93, 0.88, 0.88], D, 8);
+      mb.ball(sd * 0.05, -0.185, surf(0.1, -0.185, 0)[2] - 0.035, 0.022, 0.012, 0.02, [0.3, 0.2, 0.2], D, 6);
     }
     g.head = mb.build();
-    mb = new MB(); mb.ball(0, 0, 0, 0.5, 0.5, 0.5, W, D, 8); g.handL = g.handR = mb.build();
-    mb = new MB(); mb.rings([ell(0.5, 0.4, 0.36, 12), ell(0.2, 0.44, 0.42, 12), ell(-0.2, 0.47, 0.46, 12), ell(-0.5, 0.52, 0.52, 12)], W, D, { cap0: true, cap1: true, colAt: ri => ri === 3 ? [0.82, 0.82, 0.82] : W }); g.robe = mb.build();
+    // short hair: cap with a hairline, sideburns and nape
+    const hairline = a => { const aa = Math.abs(a); return aa < 0.9 ? 0.27 - 0.05 * Math.cos(aa * 3.5) : aa < 1.5 ? 0.27 - (aa - 0.9) * 0.6 : aa < 1.75 ? -0.09 - (aa - 1.5) * 0.2 : -0.3; };
+    const YHA = [0.497, 0.47, 0.42, 0.35, 0.3, 0.25, 0.2, 0.12, 0.04, -0.05, -0.14, -0.22, -0.3];
+    mb = new MB();
+    shell(mb, ANG, YHA, (a, y) => { const h = hairline(a), yy = Math.max(y, h); const q = surf(a, yy, yy <= h + 0.001 ? 0.008 : 0.04 + 0.02 * Math.sin(a * 9 + y * 30) * (y < 0.4 ? 1 : 0), true); return q; }, (a, y) => { const k = 0.9 + 0.1 * Math.sin(a * 13 + y * 40); return [k, k, k]; }, (a, y) => y > hairline(a) - 0.04);
+    g.hair = mb.build();
+    // long hair: the cap plus a fall over the back and shoulders
+    mb = new MB();
+    shell(mb, ANG, YHA, (a, y) => { const h = Math.min(hairline(a), Math.abs(a) > 1.2 ? -0.3 : 1), yy = Math.max(y, h); return surf(a, yy, yy <= h + 0.001 ? 0.008 : 0.055, true); }, (a, y) => { const k = 0.9 + 0.1 * Math.sin(a * 13 + y * 40); return [k, k, k]; }, (a, y) => y > Math.min(hairline(a), Math.abs(a) > 1.2 ? -0.3 : 1) - 0.04);
+    {
+      const AB = [], YB = [-0.26, -0.45, -0.7, -0.95, -1.2, -1.42];
+      for (let k = 0; k <= 16; k++) AB.push(1.25 + k / 16 * (6.28319 - 2.5));
+      shell(mb, AB, YB, (a, y) => { const t = (-0.26 - y) / 1.16, r = 0.52 + 0.1 * Math.sin(t * 3.0) - t * 0.06; return [Math.sin(a) * r * (1 - t * 0.12), y, Math.cos(a) * r * (0.95 - t * 0.1) - t * 0.1]; }, (a, y) => { const k = 0.86 + 0.1 * Math.sin(a * 13 + y * 9); return [k, k, k]; });
+    }
+    g.hairL = mb.build();
+    // beard and moustache
+    mb = new MB();
+    shell(mb, ANG, [-0.135, -0.17, -0.21, -0.245, -0.275, -0.305, -0.34, -0.38, -0.42, -0.46, -0.5, -0.53], (a, y) => { const q = surf(a, Math.max(y, -0.497), 0.03, false); if (y < -0.497) q[1] = y; return q; }, (a, y) => { const k = 0.88 + 0.12 * Math.sin(a * 17 + y * 60); return [k, k, k]; },
+      (a, y) => { const aa = Math.abs(a); if (aa > 1.75) return false; if (y > -0.21) return aa < 0.36 && y < -0.165 || (aa > 1.15 && aa < 1.75); if (y > -0.31 && aa < 0.3) return false; if (y > -0.3) return aa > 0.28 && (aa < 0.5 || aa > 0.75 - (-0.2 - y)); return true; });
+    g.beard = mb.build();
+    // hand: palm, four fingers and a thumb
+    mb = new MB();
+    mb.ball(0, 0.14, 0, 0.3, 0.36, 0.46, W, D, 10);
+    mb.ball(0.03, -0.2, -0.02, 0.24, 0.3, 0.4, [0.97, 0.95, 0.95], D, 10);
+    mb.tube([0, 0.2, 0.3], [0.06, -0.1, 0.52], 0.12, 0.09, [0.96, 0.94, 0.94], D, 6);
+    g.handL = g.handR = mb.build();
+    // djellaba / kaftan skirt with a front seam and a hem
+    mb = new MB(); mb.rings([ell(0.5, 0.4, 0.36, 18), ell(0.2, 0.44, 0.42, 18), ell(-0.2, 0.47, 0.46, 18), ell(-0.44, 0.515, 0.515, 18), ell(-0.5, 0.52, 0.52, 18)], W, D, { cap0: true, cap1: true, colAt: (ri, qi) => ri === 4 ? [0.78, 0.78, 0.78] : qi === 0 ? [0.8, 0.8, 0.8] : (qi % 3 === 1 ? [0.95, 0.95, 0.95] : W) }); g.robe = mb.build();
     // cap with a peak
-    mb = new MB(); { const R = []; for (let j = 0; j <= 3; j++) { const t = j / 3; R.push(ell(0.5 - t * t * 1.0, 0.18 + 0.32 * Math.sqrt(t), 0.16 + 0.28 * Math.sqrt(t), 12)); } mb.rings(R, W, D, { cap0: true, cap1: true }); mb.box(-0.36, -0.5, 0.3, 0.36, -0.3, 0.86, [0.8, 0.8, 0.8], D, true); } g.hat1 = mb.build();
+    mb = new MB(); { const R = []; for (let j = 0; j <= 4; j++) { const t = j / 4; R.push(ell(0.5 - t * t * 1.0, 0.16 + 0.36 * Math.sqrt(t), 0.14 + 0.36 * Math.sqrt(t), 16)); } mb.rings(R, W, D, { cap0: true, cap1: true }); mb.box(-0.36, -0.5, 0.3, 0.36, -0.36, 0.92, [0.8, 0.8, 0.8], D, true); } g.hat1 = mb.build();
     // tarbouche
-    mb = new MB(); mb.rings([ell(0.5, 0.4, 0.4, 12), ell(-0.5, 0.5, 0.5, 12)], W, D, { cap0: true, cap1: true }); mb.tube([0, 0.5, 0], [0.3, 0.3, -0.3], 0.03, 0.03, [0.1, 0.1, 0.1], D, 4); g.hat2 = mb.build();
+    mb = new MB(); mb.rings([ell(0.5, 0.4, 0.4, 16), ell(-0.5, 0.5, 0.5, 16)], W, D, { cap0: true, cap1: true }); mb.tube([0, 0.5, 0], [0.3, 0.3, -0.3], 0.03, 0.03, [0.1, 0.1, 0.1], D, 4); g.hat2 = mb.build();
     // head scarf / hood: a shell around the head with an opening for the face, draped onto the shoulders
     mb = new MB(); {
-      const n = 14, R = [], lat = [[0.5, 0.12, 0], [0.42, 0.32, 0.25], [0.24, 0.47, 0.75], [0.0, 0.5, 0.95], [-0.25, 0.47, 0.9], [-0.45, 0.42, 0.55], [-0.62, 0.5, 0.25], [-0.82, 0.62, 0.0]];
+      const n = 18, R = [], lat = [[0.53, 0.002, 0], [0.5, 0.14, 0], [0.42, 0.33, 0], [0.3, 0.44, 0.5], [0.2, 0.48, 0.8], [0.0, 0.5, 0.95], [-0.25, 0.47, 0.9], [-0.45, 0.42, 0.55], [-0.62, 0.5, 0.25], [-0.82, 0.62, 0.0]];
       for (const [y, r, open] of lat) { const ring = []; for (let k = 0; k <= n; k++) { const a = open + (6.2832 - 2 * open) * k / n; ring.push([Math.sin(a) * r, y, Math.cos(a) * r * 0.98 - (y > 0.3 ? 0.06 : 0)]); } R.push(ring); }
       mb.rings(R, W, D, { open: true });
       const inner = R.map(r => r.map(q => [q[0] * 0.93, q[1] - 0.012, q[2] * 0.93])); mb.rings(inner.reverse(), [0.55, 0.55, 0.55], D, { open: true });
     } g.hat3 = mb.build();
     // straw hat
-    mb = new MB(); mb.rings([ell(0.5, 0.2, 0.2, 14), ell(0.3, 0.26, 0.26, 14), ell(-0.3, 0.27, 0.27, 14), ell(-0.4, 0.5, 0.5, 14), ell(-0.5, 0.5, 0.5, 14)], W, D, { cap0: true, cap1: true, colAt: ri => ri === 2 ? [0.35, 0.22, 0.15] : W }); g.hat5 = mb.build();
+    mb = new MB(); mb.rings([ell(0.5, 0.2, 0.2, 16), ell(0.3, 0.26, 0.26, 16), ell(-0.3, 0.27, 0.27, 16), ell(-0.4, 0.5, 0.5, 16), ell(-0.5, 0.5, 0.5, 16)], W, D, { cap0: true, cap1: true, colAt: ri => ri === 2 ? [0.35, 0.22, 0.15] : W }); g.hat5 = mb.build();
     return g;
   }
   P.init = function (scene) {
@@ -66,7 +146,7 @@
   P.makeLook = function (kind, zone, r) {
     r = r || Math.random;
     const L = { skin: SKIN[Math.floor(r() * SKIN.length)], top: null, bot: null, robe: null, hat: 0, hatCol: null, s: 0.94 + r() * 0.12 };
-    if (kind === 'cop') { L.top = hex(0x1c2748); L.bot = hex(0x1c2748); L.hat = 1; L.hatCol = hex(0x141c36); L.s = 1.02; return L; }
+    if (kind === 'cop') { L.top = hex(0x1c2748); L.bot = hex(0x1c2748); L.hat = 1; L.hatCol = hex(0x141c36); L.s = 1.02; return P.finishLook(L, r); }
     const trad = zone === Z.MEDINA || zone === Z.SOUK || zone === Z.KASBAH || zone === Z.JEMAA || zone === Z.KOUTOUBIA ? 0.55 : 0.2;
     const q = r();
     if (q < trad * 0.55) { L.robe = ROBES[Math.floor(r() * ROBES.length)]; L.top = L.robe; L.bot = G.mul(L.robe, 0.8); const h = r(); if (h < 0.3) { L.hat = 4; L.hatCol = L.robe; } else if (h < 0.42) { L.hat = 2; L.hatCol = hex(0xa81f1f); } else if (h < 0.6) { L.hat = 1; L.hatCol = hex(0xe9e2d0); } }
@@ -75,6 +155,16 @@
       L.top = TOPS[Math.floor(r() * TOPS.length)]; L.bot = BOTS[Math.floor(r() * BOTS.length)];
       const h = r(); if (h < 0.18) { L.hat = 1; L.hatCol = TOPS[Math.floor(r() * TOPS.length)]; } else if (h < 0.3 && (zone === Z.JEMAA || zone === Z.MENARA || zone === Z.GUELIZ)) { L.hat = 5; L.hatCol = hex(0xe8d9a8); } else if (h < 0.4) { L.hat = 3; L.hatCol = KAFTAN[Math.floor(r() * KAFTAN.length)]; }
     }
+    return P.finishLook(L, r);
+  };
+  // gender, hair and beard from the outfit
+  P.finishLook = function (L, r) {
+    r = r || Math.random;
+    if (L.fem === undefined) L.fem = L.hat === 3 || (!L.robe && !L.hat && r() < 0.3);
+    if (L.fem && L.hat !== 3) L.s *= 0.95;
+    if (L.hair === undefined) L.hair = L.hat === 3 || L.hat === 4 ? 0 : L.fem ? 2 : r() < 0.1 ? 0 : 1;
+    if (!L.hairCol) L.hairCol = HAIRS[Math.floor(r() * r() * HAIRS.length * 1.25) % HAIRS.length];
+    if (L.beard === undefined) L.beard = !L.fem && r() < (L.robe ? 0.5 : 0.25);
     return L;
   };
   P.add = function (x, z, kind, look, o) {
@@ -97,11 +187,13 @@
   };
   const col = new THREE.Color();
   P.paint = function (p) {
-    const L = p.look, set = (n, c) => { col.setRGB(c[0], c[1], c[2]); P.mesh[n].setColorAt(p.slot, col); P.mesh[n].instanceColor.needsUpdate = true; };
+    const L = p.look; if (L.hair === undefined || !L.hairCol) P.finishLook(L);
+    const set = (n, c) => { col.setRGB(c[0], c[1], c[2]); P.mesh[n].setColorAt(p.slot, col); P.mesh[n].instanceColor.needsUpdate = true; };
     if (L.short === undefined) L.short = !L.robe && p.kind === 'civ' && (p.slot * 7 % 10) < 4;
     set('torso', L.top); set('head', L.skin); set('armL', L.top); set('armR', L.top); set('foreL', L.short ? L.skin : L.top); set('foreR', L.short ? L.skin : L.top);
     set('handL', L.skin); set('handR', L.skin); set('legL', L.bot); set('legR', L.bot); set('shinL', L.bot); set('shinR', L.bot);
     set('robe', L.robe || L.top); const hc = L.hatCol || L.top; set('hat1', hc); set('hat2', hc); set('hat3', hc); set('hat5', hc);
+    set('hair', L.hairCol); set('hairL', L.hairCol); set('beard', L.hairCol);
   };
 
   // ---------------------------------------------------------------- posing
@@ -137,16 +229,20 @@
     if (p.state === 'flee' && !p.handsUp) { aa *= 1.3; ab *= 1.3; }
     if (down) { tilt = -Math.PI / 2 * clamp(p.tilt, 0, 1); la = 0.15; lb = -0.25; ka = 0.3; kb = 0.1; aa = -0.6; ab = 0.5; ea = eb = -0.4; az = 0.55; bob = 0; rootY = 0.13 * clamp(p.tilt, 0, 1); }
     e.set(tilt, p.th, lean, 'YXZ'); q.setFromEuler(e); v.set(p.x, p.y + bob + rootY, p.z); s.set(L.s, L.s, L.s); root.compose(v, q, s);
-    part('torso', k, 0, 1.46, 0, 0, 0, 0.43, 0.62, 0.25);
+    const fw = L.fem ? 0.9 : 1;
+    part('torso', k, 0, 1.46, 0, 0, 0, 0.45 * fw, 0.62, 0.25);
     part('head', k, 0, 1.49, 0.005, 0, 0, 0.205, 0.25, 0.225, 0.125);
-    limb('armL', 'foreL', 'handL', k, 0.235, 1.41, 0, aa, az, ea, 0.115, 0.29, 0.26);
-    limb('armR', 'foreR', 'handR', k, -0.235, 1.41, 0, ab, -az, eb, 0.115, 0.29, 0.26);
+    limb('armL', 'foreL', 'handL', k, 0.238 * fw, 1.395, 0, aa, az, ea, 0.115 * (L.fem ? 0.88 : 1), 0.29, 0.26);
+    limb('armR', 'foreR', 'handR', k, -0.238 * fw, 1.395, 0, ab, -az, eb, 0.115 * (L.fem ? 0.88 : 1), 0.29, 0.26);
     limb('legL', 'shinL', null, k, 0.1, 0.9, 0, la, 0, ka, 0.165, 0.44, 0.46);
     limb('legR', 'shinR', null, k, -0.1, 0.9, 0, lb, 0, kb, 0.165, 0.44, 0.46);
     if (L.robe && !p.sit) part('robe', k, 0, 0.98, 0, tilt * -0.3, 0, 0.47, 0.86, 0.33 + amp * 0.1); else P.mesh.robe.setMatrixAt(k, ZERO);
     for (const h of HATS) P.mesh[h].setMatrixAt(k, ZERO);
+    if (L.hair === 1) part('hair', k, 0, 1.49, 0.005, 0, 0, 0.205, 0.25, 0.225, 0.125); else P.mesh.hair.setMatrixAt(k, ZERO);
+    if (L.hair === 2) part('hairL', k, 0, 1.49, 0.005, 0, 0, 0.205, 0.25, 0.225, 0.125); else P.mesh.hairL.setMatrixAt(k, ZERO);
+    if (L.beard) part('beard', k, 0, 1.49, 0.005, 0, 0, 0.205, 0.25, 0.225, 0.125); else P.mesh.beard.setMatrixAt(k, ZERO);
     switch (L.hat) {
-      case 1: part('hat1', k, 0, 1.685, 0.0, 0, 0, 0.235, 0.1, 0.25, 0.05); break;
+      case 1: part('hat1', k, 0, 1.668, 0.0, 0, 0, 0.245, 0.105, 0.265, 0.05); break;
       case 2: part('hat2', k, 0, 1.7, 0, 0, 0, 0.175, 0.15, 0.175, 0.075); break;
       case 3: case 4: part('hat3', k, 0, 1.49, 0, 0, 0, 0.275, 0.3, 0.29, 0.13); break;
       case 5: part('hat5', k, 0, 1.69, 0, 0, 0, 0.52, 0.14, 0.52, 0.06); break;
