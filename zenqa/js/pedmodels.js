@@ -48,7 +48,8 @@
     const tl = new THREE.TextureLoader();
     for (const d of PM.defs) {
       prep(d); d.ok = false; d.n = 0;
-      fetch('peds/' + (d.bin || d.id) + '.bin').then(x => { if (!x.ok) throw 0; return x.arrayBuffer(); }).then(buf => {
+      fetch('peds/' + (d.bin || d.id) + '.json').then(x => { if (!x.ok) throw 0; return x.json(); }).then(js => {
+        const bs = atob(js.d), u8 = new Uint8Array(bs.length); for (let i = 0; i < bs.length; i++) u8[i] = bs.charCodeAt(i); const buf = u8.buffer;
         const h = new Uint32Array(buf, 0, 2), n = h[0], ni = h[1]; let o = 8;
         const g = new THREE.InstancedBufferGeometry();
         g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf, o, n * 3), 3)); o += n * 12;
