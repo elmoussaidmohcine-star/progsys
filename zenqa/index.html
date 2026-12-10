@@ -172,6 +172,7 @@ input[type=range]{accent-color:var(--mint);width:160px}
       <button class="btn ghost" id="b-map">City map</button>
     </div>
     <div class="row"><span>Graphics</span><div class="seg" id="q-seg"><button data-q="0">Low</button><button data-q="1">Medium</button><button data-q="2">High</button></div></div>
+    <div class="row"><span>Difficulty</span><div class="seg" id="d-seg"><button data-d="0">Easy</button><button data-d="1">Medium</button><button data-d="2">Hard</button></div></div>
     <div class="row"><span>People</span><div class="seg" id="p-seg"><button data-p="0">Few</button><button data-p="1">Normal</button><button data-p="2">Busy</button><button data-p="3">Souk day</button></div></div>
     <div class="row"><span>Music on foot</span><div class="seg" id="m-seg"><button data-m="0">Off</button><button data-m="1">On</button></div></div>
     <div class="row"><span>Station</span><div class="seg" id="s-seg"><button data-s="-1" aria-label="Previous station">‹</button><button id="s-name" data-s="0" class="on" style="min-width:190px">—</button><button data-s="1" aria-label="Next station">›</button><button data-s="2" title="Next track">♪ next</button></div></div>
@@ -181,7 +182,7 @@ input[type=range]{accent-color:var(--mint);width:160px}
     <div class="stats" id="stats"></div>
     <div class="keys">
       <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp; <kbd>F</kbd> vehicle &nbsp; <kbd>Space</kbd> handbrake / jump &nbsp; <kbd>E</kbd> interact</div>
-      <div><kbd>Click</kbd> punch / shoot &nbsp; <kbd>X</kbd> / <kbd>1</kbd>–<kbd>5</kbd> weapon &nbsp; <kbd>H</kbd> horn &nbsp; <kbd>G</kbd> siren &nbsp; <kbd>C</kbd> camera &nbsp; <kbd>R</kbd> radio &nbsp; <kbd>M</kbd> map</div>
+      <div><kbd>Click</kbd> punch / shoot &nbsp; <kbd>X</kbd> / <kbd>1</kbd>–<kbd>6</kbd> weapon &nbsp; <kbd>H</kbd> horn &nbsp; <kbd>G</kbd> siren &nbsp; <kbd>C</kbd> camera &nbsp; <kbd>R</kbd> radio &nbsp; <kbd>M</kbd> map</div>
       <div>Sleep at the riad in the Medina to save. Body shops clear police heat. Moul l’hanout sells food, bullets (<kbd>B</kbd>) and guns (<kbd>N</kbd>).</div>
       <div style="opacity:.75;font-size:11px;line-height:1.5;margin-top:6px">Pedestrians: Microsoft Rocketbox avatars (MIT). Voices: seven Moroccan speakers from the AtlasIA DODa audio dataset (MIT / CC BY 4.0). Street ambience recorded in Marrakech by Udo Noll (CC BY 3.0) and blackhole-factory (public domain), radio aporee. Radio — real recordings: Gnawa from Jemaa el-Fna (ayankoko, CC BY-ND 4.0) · Maâlem Amam, Maâlem Aziz Arradi (CC BY-NC-ND) · Amazigh Festival 1 &amp; 2 (Neurasys, CC BY-NC-ND 3.0) · Âaita Baidaouiya, 1929 (public domain) — via Internet Archive &amp; Wikimedia Commons.</div>
     </div>
@@ -195,11 +196,14 @@ input[type=range]{accent-color:var(--mint);width:160px}
     <div class="legend">
       <h2>Marrakech</h2>
       <div><i style="background:#fff"></i>You</div>
-      <div><i style="background:var(--saffron)"></i>Job contact</div>
-      <div><i style="background:var(--mint)"></i>Objective / Riad</div>
-      <div><i style="background:#ff9f43"></i>Body shop</div>
-      <div><i style="background:#ff6b81"></i>Clinic</div>
-      <div><i style="background:#5b8cff"></i>Police</div>
+      <div><i style="background:#c1121f;clip-path:polygon(50% 0,62% 22%,85% 15%,78% 38%,100% 50%,78% 62%,85% 85%,62% 78%,50% 100%,38% 78%,15% 85%,22% 62%,0 50%,22% 38%,15% 15%,38% 22%)"></i>Story mission</div>
+      <div><i style="background:#0fa89c;border-radius:2px;transform:rotate(45deg)"></i>Objective</div>
+      <div><i style="background:#1f8f8a"></i>H · Riad (home)</div>
+      <div><i style="background:#7a1616"></i>A · Weapon shop</div>
+      <div><i style="background:#b8860b"></i>F · Food</div>
+      <div><i style="background:#d9662a"></i>S · Body shop</div>
+      <div><i style="background:#d6336c"></i>+ · Clinic</div>
+      <div><i style="background:#2f5fb3"></i>P · Police</div>
       <div style="margin-top:14px"><button class="btn ghost" id="b-mapclose">Close</button></div>
     </div>
   </div>

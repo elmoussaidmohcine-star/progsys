@@ -243,7 +243,7 @@
       p.shootT = 1.3 + Math.random() * 1.1;
       const hitP = Math.random() < (pl.veh ? 0.45 : pl.speed > 5 ? 0.13 : 0.28), ty = pl.y + 1.1 + (hitP ? 0 : 1.2), jx = hitP ? 0 : (Math.random() - 0.5) * 3;
       tracer(p.x, p.y + 1.4, p.z, pl.x + jx, ty, pl.z + jx); if (G.audio) G.audio.shot(p.x, p.z, false);
-      if (hitP) { if (pl.veh) V.damage(pl.veh, 6, p); else game.hurt(6, p); }
+      if (hitP) { if (pl.veh) V.damage(pl.veh, 6 * POL.D.dmg, p); else game.hurt(6 * POL.D.dmg, p); }
     }
   };
   // after the controller: prompts and purchases
@@ -267,7 +267,7 @@
       const d = G.dist(p.x, p.z, pl.x, pl.z); if (d > 30 || d < 2 || !G.col.los(p.x, p.z, pl.x, pl.z)) continue;
       const hitP = Math.random() < (pl.veh ? 0.5 : pl.speed > 5 ? 0.16 : 0.34), ty = pl.y + 1.1 + (hitP ? 0 : 1.2), jx = hitP ? 0 : (Math.random() - 0.5) * 3;
       tracer(p.x, p.y + 1.4, p.z, pl.x + jx, ty, pl.z + jx); if (G.audio) G.audio.shot(p.x, p.z, false);
-      if (hitP) { if (pl.veh) V.damage(pl.veh, 7, p); else game.hurt(8, p); }
+      if (hitP) { if (pl.veh) V.damage(pl.veh, 7 * POL.D.dmg, p); else game.hurt(8 * POL.D.dmg, p); }
     }
   };
   // ---------------------------------------------------------------- Darija street talk

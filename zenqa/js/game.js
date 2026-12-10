@@ -460,7 +460,7 @@
   }
   game.setQuality = function (q) {
     game.quality = q; const r = G.renderer;
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, [1, 1.25, 1.75][q]));
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, [1.5, 1.75, 2][q]));
     G.sky.sunL.castShadow = q > 0; r.shadowMap.enabled = q > 0;
     const ms = q === 2 ? 2048 : 1024; if (G.sky.sunL.shadow.mapSize.x !== ms) { G.sky.sunL.shadow.mapSize.set(ms, ms); if (G.sky.sunL.shadow.map) { G.sky.sunL.shadow.map.dispose(); G.sky.sunL.shadow.map = null; } }
     TR.density = [0.7, 0.9, 1][q];

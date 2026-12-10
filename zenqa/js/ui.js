@@ -5,24 +5,41 @@
   const $ = id => document.getElementById(id);
   const hud = G.hud = {}, ui = G.ui = {};
   let el = {}, mapCv, mctx, bctx, PXC = 8, toastT = 0, bannerT = 0, zoneT = 0, lastZone = -1, cashT = 0, subQ = [], subT = 0, flashT = 0, shownCash = -1, lastHeat = -1;
-  const BL = { home: '#4ee0c8', spray: '#ff9f43', clinic: '#ff6b81', police: '#5b8cff', food: '#e8d27a', gun: '#ff7a5c', contact: '#f5b82e', dest: '#4ee0c8', target: '#ff4d4d', cop: '#5b8cff' };
+  const BL = { home: '#1f8f8a', spray: '#d9662a', clinic: '#d6336c', police: '#2f5fb3', food: '#b8860b', gun: '#7a1616', contact: '#c1121f', dest: '#0fa89c', target: '#e01e1e', cop: '#2f5fb3' };
+  const GLYPH = { home: 'H', spray: 'S', clinic: '+', police: 'P', food: 'F', gun: 'A' };
 
   function star(n, rin) { const p = []; for (let k = 0; k < n * 2; k++) { const a = k * Math.PI / n - Math.PI / 2, r = k % 2 ? rin : 1; p.push((50 + Math.cos(a) * r * 50).toFixed(1) + '% ' + (50 + Math.sin(a) * r * 50).toFixed(1) + '%'); } return 'polygon(' + p.join(',') + ')'; }
 
-  function buildMap() {
-    const N = G.N; mapCv = document.createElement('canvas'); mapCv.width = mapCv.height = N * PXC; const c = mapCv.getContext('2d');
-    c.fillStyle = '#141a3a'; c.fillRect(0, 0, N * PXC, N * PXC);
-    const lot = { [Z.GUELIZ]: '#2c3566', [Z.HIVERNAGE]: '#2a3a5c', [Z.MEDINA]: '#5a3340', [Z.SOUK]: '#6a3a3a', [Z.KASBAH]: '#553040', [Z.INDUSTRIAL]: '#343850', [Z.JEMAA]: '#7a5a3a', [Z.KOUTOUBIA]: '#3a5a4a', [Z.PALMERAIE]: '#1f3a3a', [Z.MENARA]: '#1f3a34', [Z.AGDAL]: '#1f3a30' };
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const k = M.idx(i, j), t = M.type[k], z = M.zone[k]; let col = null, inset = 0;
-      if (t === T.AVE || t === T.STREET) col = '#efe3c6'; else if (t === T.MSTREET) { col = '#e0c9a0'; inset = 1; } else if (t === T.ALLEY) { col = '#b89a78'; inset = 2; }
-      else if (t === T.DIRT) { col = '#a08052'; inset = 1; } else if (t === T.PLAZA) col = '#c9995a'; else if (t === T.PARK) col = '#2f7a55'; else if (t === T.WATER) col = '#38a0d0';
-      else if (t === T.LOT || t === T.SPECIAL) col = lot[z] || '#252b52'; else if (lot[z] && z >= Z.PALMERAIE && z <= Z.AGDAL) col = lot[z];
-      if (!col) continue;
-      if (inset) { c.fillStyle = lot[z] || '#1c2246'; c.fillRect(i * PXC, j * PXC, PXC, PXC); let h = false, v = false; if (G.isRoadT(M.typeAt(i - 1, j)) || G.isRoadT(M.typeAt(i + 1, j))) h = true; if (G.isRoadT(M.typeAt(i, j - 1)) || G.isRoadT(M.typeAt(i, j + 1))) v = true; c.fillStyle = col; if (h || !v) c.fillRect(i * PXC, j * PXC + inset, PXC, PXC - inset * 2); if (v) c.fillRect(i * PXC + inset, j * PXC, PXC - inset * 2, PXC); }
-      else { c.fillStyle = col; c.fillRect(i * PXC, j * PXC, PXC, PXC); }
+  // One-ink parchment map: zellige tiling behind, sepia streets, faint district lettering.
+  const INK = '#3d2a18', PAPER = '#e6d5ae';
+  function zellige(c, W) {
+    const t = 48; c.strokeStyle = 'rgba(120,88,48,.30)'; c.lineWidth = 1.2;
+    for (let y = 0; y <= W; y += t) for (let x = 0; x <= W; x += t) {
+      c.beginPath(); for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, r = k % 2 ? t * 0.27 : t * 0.5; const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (k) c.lineTo(px, py); else c.moveTo(px, py); } c.closePath(); c.stroke();
+      c.strokeRect(x + t / 2 - t * 0.15, y + t / 2 - t * 0.15, t * 0.3, t * 0.3);
+      c.save(); c.translate(x + t / 2, y + t / 2); c.rotate(Math.PI / 4); c.strokeRect(-t * 0.15, -t * 0.15, t * 0.3, t * 0.3); c.restore();
     }
   }
+  const NAMES = [['GUÉLIZ', -360, -400], ['HIVERNAGE', -360, 70], ['MEDINA', 300, -40], ['PALMERAIE', 380, -560], ['MENARA', -400, 420], ['AGDAL', 120, 500], ['SIDI GHANEM', 440, 400], ['KASBAH', 300, 170]];
+  function buildMap() {
+    PXC = 12; const N = G.N, W = N * PXC; mapCv = document.createElement('canvas'); mapCv.width = mapCv.height = W; const c = mapCv.getContext('2d');
+    c.fillStyle = PAPER; c.fillRect(0, 0, W, W); zellige(c, W);
+    const tint = { [Z.GUELIZ]: 0.10, [Z.HIVERNAGE]: 0.07, [Z.MEDINA]: 0.17, [Z.SOUK]: 0.21, [Z.KASBAH]: 0.15, [Z.INDUSTRIAL]: 0.12, [Z.JEMAA]: 0.05, [Z.KOUTOUBIA]: 0.05 };
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const k = M.idx(i, j), t = M.type[k], z = M.zone[k]; let col = null, inset = 0;
+      if (t === T.AVE) col = 'rgba(61,42,24,.92)'; else if (t === T.STREET) { col = INK; inset = 3; } else if (t === T.MSTREET) { col = 'rgba(61,42,24,.85)'; inset = 4; } else if (t === T.ALLEY) { col = 'rgba(61,42,24,.7)'; inset = 5; }
+      else if (t === T.DIRT) { col = 'rgba(61,42,24,.45)'; inset = 4; } else if (t === T.PLAZA) col = 'rgba(150,105,55,.35)'; else if (t === T.PARK) col = 'rgba(96,112,58,.38)'; else if (t === T.WATER) col = 'rgba(70,110,120,.5)';
+      else if (t === T.LOT || t === T.SPECIAL) col = tint[z] ? 'rgba(110,74,36,' + tint[z] + ')' : null; else if (z >= Z.PALMERAIE && z <= Z.AGDAL) col = 'rgba(96,112,58,.16)';
+      if (!col) continue;
+      if (inset) { let h = false, v = false; if (G.isRoadT(M.typeAt(i - 1, j)) || G.isRoadT(M.typeAt(i + 1, j))) h = true; if (G.isRoadT(M.typeAt(i, j - 1)) || G.isRoadT(M.typeAt(i, j + 1))) v = true; c.fillStyle = t === T.DIRT ? 'rgba(61,42,24,.5)' : t === T.ALLEY ? 'rgba(61,42,24,.75)' : INK; if (h || !v) c.fillRect(i * PXC, j * PXC + inset, PXC, PXC - inset * 2); if (v) { if (h || !v) { c.fillRect(i * PXC + inset, j * PXC, PXC - inset * 2, inset); c.fillRect(i * PXC + inset, j * PXC + PXC - inset, PXC - inset * 2, inset); } else c.fillRect(i * PXC + inset, j * PXC, PXC - inset * 2, PXC); } }
+      else { c.fillStyle = col; c.fillRect(i * PXC, j * PXC, PXC, PXC); }
+    }
+    // big faint district names, printed into the paper
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(61,42,24,.26)';
+    for (const n of NAMES) { const txt = n[0].split('').join('  '); c.font = '800 ' + (n[0].length > 8 ? 46 : 60) + 'px Alexandria, Georgia, serif'; c.fillText(txt, w2m0(n[1]), w2m0(n[2])); }
+    c.strokeStyle = INK; c.lineWidth = 6; c.strokeRect(3, 3, W - 6, W - 6);
+  }
+  const w2m0 = v => (v + G.HALF) / G.CELL * 12;
   const w2m = v => (v + G.HALF) / G.CELL * PXC;
   function allBlips() {
     const out = [];
@@ -34,15 +51,21 @@
   function blip(c, x, y, b, s) {
     const col = BL[b.kind] || '#fff';
     c.fillStyle = '#0b0e24'; c.strokeStyle = '#0b0e24'; c.lineWidth = 2;
+    if (b.kind === 'contact') {
+      const st = (r0, r1) => { c.beginPath(); for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8 - Math.PI / 2, r = k % 2 ? r1 : r0; c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } c.closePath(); c.fill(); };
+      const R = s * 1.9; c.fillStyle = '#fff8e0'; st(R + 2.5, R * 0.72 + 2.5); c.fillStyle = col; st(R, R * 0.72);
+      c.fillStyle = '#fff8e0'; c.font = '800 ' + Math.round(s * 1.7) + 'px Alexandria, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(b.letter || 'M', x, y + 0.5); return;
+    }
     if (b.kind === 'dest' || b.kind === 'target') { c.save(); c.translate(x, y); c.rotate(Math.PI / 4); c.fillRect(-s - 1.5, -s - 1.5, s * 2 + 3, s * 2 + 3); c.fillStyle = col; c.fillRect(-s, -s, s * 2, s * 2); c.restore(); }
     else { c.beginPath(); c.arc(x, y, s + 1.5, 0, 7); c.fill(); c.fillStyle = col; c.beginPath(); c.arc(x, y, s, 0, 7); c.fill(); }
+    if (GLYPH[b.kind] && s >= 4) { c.fillStyle = '#fff8e0'; c.font = '800 ' + Math.round(s * 1.45) + 'px Alexandria, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(GLYPH[b.kind], x, y + 0.5); }
     if (b.letter) { c.fillStyle = '#0b0e24'; c.font = '800 ' + Math.round(s * 1.5) + 'px Alexandria, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(b.letter, x, y + 0.5); }
   }
   function drawMini() {
     const c = mctx, S = el.mini.width, R = S / 2, pl = G.player, yaw = G.cam.yaw, a = yaw - Math.PI;
     const sp = pl.veh ? Math.abs(pl.veh.vf) : 0, range = 95 + Math.min(70, sp * 2.2), sc = R / (range / G.CELL * PXC);
-    c.fillStyle = '#141a3a'; c.fillRect(0, 0, S, S);
-    c.save(); c.translate(R, R); c.rotate(a); c.scale(sc, sc); c.translate(-w2m(pl.x), -w2m(pl.z)); c.imageSmoothingEnabled = false; c.drawImage(mapCv, 0, 0); c.restore();
+    c.fillStyle = PAPER; c.fillRect(0, 0, S, S);
+    c.save(); c.translate(R, R); c.rotate(a); c.scale(sc, sc); c.translate(-w2m(pl.x), -w2m(pl.z)); c.imageSmoothingEnabled = true; c.drawImage(mapCv, 0, 0); c.restore();
     const ca = Math.cos(a), sa = Math.sin(a), k = R / range;
     const put = (b, s) => { const dx = (b.x - pl.x) * k, dz = (b.z - pl.z) * k; let x = dx * ca - dz * sa, y = dx * sa + dz * ca; const d = Math.hypot(x, y), mx = R - 12; if (d > mx) { if (!b.big && b.kind !== 'contact' && b.kind !== 'home') return; x *= mx / d; y *= mx / d; } blip(c, R + x, R + y, b, s); };
     for (const b of allBlips()) put(b, b.big ? 5 : 4);
@@ -52,15 +75,12 @@
     c.save(); c.translate(R, R); c.rotate(-pa); c.fillStyle = '#0b0e24'; c.beginPath(); c.moveTo(0, -9); c.lineTo(7, 7); c.lineTo(0, 3.5); c.lineTo(-7, 7); c.closePath(); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, -6.5); c.lineTo(4.6, 4.6); c.lineTo(0, 2); c.lineTo(-4.6, 4.6); c.closePath(); c.fill(); c.restore();
     // north tick
     const nx = R + Math.sin(-a + Math.PI) * 0, ny = 0; void nx; void ny;
-    const na = a - Math.PI / 2; c.fillStyle = '#f5b82e'; c.font = '800 11px Alexandria, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', R + Math.cos(na) * (R - 22), R + Math.sin(na) * (R - 22));
+    const na = a - Math.PI / 2; c.fillStyle = '#7a1616'; c.font = '800 11px Alexandria, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', R + Math.cos(na) * (R - 22), R + Math.sin(na) * (R - 22));
   }
   function drawBig() {
     const c = bctx, S = el.big.width, k = S / mapCv.width, pl = G.player;
-    c.imageSmoothingEnabled = false; c.drawImage(mapCv, 0, 0, S, S);
-    c.font = '800 19px Alexandria, sans-serif'; c.textAlign = 'center'; c.fillStyle = 'rgba(244,234,214,.75)'; c.shadowColor = '#0b0e24'; c.shadowBlur = 6;
-    const names = [['GUÉLIZ', -360, -420], ['HIVERNAGE', -360, 70], ['MEDINA', 300, -40], ['PALMERAIE', 380, -560], ['MENARA', -400, 420], ['AGDAL', 120, 480], ['SIDI GHANEM', 500, 440], ['KASBAH', 300, 150]];
-    for (const n of names) c.fillText(n[0], w2m(n[1]) * k, w2m(n[2]) * k); c.shadowBlur = 0;
-    for (const b of allBlips()) { const x = w2m(b.x) * k, y = w2m(b.z) * k; blip(c, x, y, b, b.big ? 8 : 6); if (b.label && (b.big || b.kind === 'contact')) { c.fillStyle = '#fff'; c.font = '600 15px Alexandria, sans-serif'; c.textAlign = 'left'; c.fillText(b.label, x + 11, y + 4); } }
+    c.imageSmoothingEnabled = true; c.drawImage(mapCv, 0, 0, S, S);
+    for (const b of allBlips()) { const x = w2m(b.x) * k, y = w2m(b.z) * k; blip(c, x, y, b, b.big ? 8 : 6); if (b.label && (b.big || b.kind === 'contact')) { const tx = b.kind === 'contact' ? 'Mission · ' + b.label : b.label; c.font = (b.kind === 'contact' ? '800 17px' : '700 14px') + ' Alexandria, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineWidth = 4; c.strokeStyle = 'rgba(230,213,174,.9)'; c.strokeText(tx, x + (b.kind === 'contact' ? 20 : 12), y); c.fillStyle = b.kind === 'contact' ? '#8a0e18' : INK; c.fillText(tx, x + (b.kind === 'contact' ? 20 : 12), y); } }
     const th = pl.veh ? pl.veh.th : pl.th;
     c.save(); c.translate(w2m(pl.x) * k, w2m(pl.z) * k); c.rotate(Math.PI - th); c.fillStyle = '#0b0e24'; c.beginPath(); c.moveTo(0, -13); c.lineTo(10, 10); c.lineTo(0, 5); c.lineTo(-10, 10); c.closePath(); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, -10); c.lineTo(7, 7); c.lineTo(0, 3); c.lineTo(-7, 7); c.closePath(); c.fill(); c.restore();
   }
@@ -115,18 +135,19 @@
   const PEDK = [0.5, 1, 2.2, 4];
   ui.set = { ped: 1, foot: false, voice: true, amb: false, station: 0 };
   try { const o = JSON.parse(localStorage.getItem('zenqa-settings') || 'null'); if (o) Object.assign(ui.set, o); } catch (e) { }
-  ui.applySettings = function () { G.traffic.pedDensity = PEDK[ui.set.ped] || 1; if (G.audio) G.audio.everywhere = !!ui.set.foot; if (G.extras) G.extras.voice = !!ui.set.voice; if (G.audio) G.audio.ambience = !!ui.set.amb; };
+  ui.applySettings = function () { if (ui.set.diff === undefined) ui.set.diff = 1; POL.setLevel(ui.set.diff); G.traffic.pedDensity = PEDK[ui.set.ped] || 1; if (G.audio) G.audio.everywhere = !!ui.set.foot; if (G.extras) G.extras.voice = !!ui.set.voice; if (G.audio) G.audio.ambience = !!ui.set.amb; };
   ui.saveSettings = function () { if (G.audio) ui.set.station = G.audio.station; try { localStorage.setItem('zenqa-settings', JSON.stringify(ui.set)); } catch (e) { } };
   function refreshPause() {
     for (const b of $('q-seg').children) b.classList.toggle('on', +b.dataset.q === game.quality);
     for (const b of $('p-seg').children) b.classList.toggle('on', +b.dataset.p === ui.set.ped);
+    for (const b of $('d-seg').children) b.classList.toggle('on', +b.dataset.d === (ui.set.diff === undefined ? 1 : ui.set.diff));
     for (const b of $('m-seg').children) b.classList.toggle('on', +b.dataset.m === (ui.set.foot ? 1 : 0));
     for (const b of $('v-seg').children) b.classList.toggle('on', +b.dataset.v === (ui.set.voice ? 1 : 0));
     for (const b of $('a-seg').children) b.classList.toggle('on', +b.dataset.a === (ui.set.amb ? 1 : 0));
     if (G.audio) $('s-name').textContent = G.audio.stations[G.audio.station];
     const st = game.stats, done = G.missions ? G.missions.done.length : 0, tot = G.missions ? G.missions.total : 7;
     const ch = Object.keys(game.flags).filter(k => k.indexOf('charm') === 0).length;
-    $('stats').textContent = 'Jobs done ' + done + ' / ' + tot + '  ·  Khamsa charms ' + ch + ' / 24  ·  ' + st.km.toFixed(1) + ' km driven  ·  ' + st.fares + ' taxi fares  ·  arrested ' + st.busted + '×';
+    $('stats').textContent = 'Story missions ' + done + ' / ' + tot + '  ·  Khamsa charms ' + ch + ' / 24  ·  ' + st.km.toFixed(1) + ' km driven  ·  ' + st.fares + ' taxi fares  ·  arrested ' + st.busted + '×';
   }
   ui.title = function () {
     show('pause', false); show('mapscr', false); hud.show(false); hud.objective(null); hud.timer(null); hud.meter(null); hud.clearSay();
@@ -185,6 +206,7 @@
     $('b-mapclose').addEventListener('click', () => ui.map(false));
     $('b-quit').addEventListener('click', () => { hud.fade(true, () => { if (G.missions) G.missions.fail(null, true); G.traffic.clear(false); G.police.setHeat(0); game.toTitle(); ui.title(); hud.fade(false); }); });
     $('q-seg').addEventListener('click', e => { const q = e.target.dataset.q; if (q === undefined) return; game.autoQ = false; game.setQuality(+q); refreshPause(); });
+    $('d-seg').addEventListener('click', e => { const q = e.target.dataset.d; if (q === undefined) return; ui.set.diff = +q; ui.applySettings(); ui.saveSettings(); refreshPause(); });
     $('p-seg').addEventListener('click', e => { const q = e.target.dataset.p; if (q === undefined) return; ui.set.ped = +q; ui.applySettings(); ui.saveSettings(); refreshPause(); });
     $('m-seg').addEventListener('click', e => { const q = e.target.dataset.m; if (q === undefined) return; ui.set.foot = q === '1'; ui.applySettings(); ui.saveSettings(); refreshPause(); });
     $('v-seg').addEventListener('click', e => { const q = e.target.dataset.v; if (q === undefined) return; ui.set.voice = q === '1'; ui.applySettings(); ui.saveSettings(); refreshPause(); });

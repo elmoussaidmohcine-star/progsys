@@ -117,7 +117,7 @@
     }
     const plSp = Math.hypot(pl.vx, pl.vz);
     const hunter = a.mode === 'hunter';
-    let tgt = v.def.maxSp * (hunter ? 0.95 : 1);
+    let tgt = v.def.maxSp * (hunter ? 0.95 : 1) * POL.D.sp;
     if (!hunter && dist < 9 && plSp < 3.5) tgt = 0;
     else if (dist < 30) tgt = Math.max(plSp + 9, 14);
     const err = driveTo(v, tx, tz, tgt, dt);
@@ -273,27 +273,38 @@
   };
 
   // ---------------------------------------------------------------- police & heat
+  // difficulty: 0 easy, 1 medium, 2 hard
+  const DIFF = [
+    { need: 4, lvl: 2.0, units: [0, 1, 1, 2, 2, 3], rMin: 150, rMax: 230, every: 6.0, sp: 0.8, foot: 4.7, dmg: 0.5, evade: 0.6 },
+    { need: 3, lvl: 1.4, units: [0, 1, 2, 2, 3, 4], rMin: 125, rMax: 195, every: 3.8, sp: 0.9, foot: 5.4, dmg: 0.75, evade: 0.8 },
+    { need: 1, lvl: 1.0, units: [0, 1, 2, 3, 5, 6], rMin: 95, rMax: 150, every: 2.2, sp: 1.0, foot: 6.3, dmg: 1.0, evade: 1.0 }
+  ];
+  POL.level = 1; POL.D = DIFF[1]; POL.count = 0; POL.lastCrime = -9;
+  POL.setLevel = function (k) { POL.level = clamp(k | 0, 0, 2); POL.D = DIFF[POL.level]; };
   POL.crime = function (pts, x, z, quiet) {
     if (G.missions && G.missions.noHeat) return;
     if (POL.lock < 0) return;
+    const now = G.now || 0; if (now - POL.lastCrime > 1.2) { POL.count++; POL.lastCrime = now; }
     let wit = 0.6;
     for (const v of V.list) if (v.def.cop && !v.wreck && (v.ai || v.driver) && v.driver !== 'player' && G.dist(v.x, v.z, x, z) < 70) wit = 1;
     if (wit < 1) for (const p of P.list) if (p.kind === 'cop' && p.state !== 'dead' && G.dist(p.x, p.z, x, z) < 45) wit = 1;
     if (POL.heat > 0) wit = 1;
     POL.pts += pts * wit;
-    let lvl = 0; for (let k = 1; k < LEVELS.length; k++) if (POL.pts >= LEVELS[k]) lvl = k;
+    let lvl = 0; for (let k = 1; k < LEVELS.length; k++) if (POL.pts >= LEVELS[k] * POL.D.lvl) lvl = k;
+    if (POL.heat === 0 && POL.count < POL.D.need) { lvl = 0; if (POL.count === POL.D.need - 1 && G.hud && !POL.warned) { POL.warned = true; G.hud.toast('People are calling the police', 'One more and they come for you'); } }
+    if (lvl === 0 && POL.heat === 0 && POL.count >= POL.D.need && POL.pts >= 6) lvl = 1;
     if (lvl > POL.heat) POL.setHeat(lvl);
   };
   POL.setHeat = function (n) {
     n = clamp(n, 0, 5);
     if (n > POL.heat) { POL.unseen = 0; POL.pts = Math.max(POL.pts, LEVELS[n]); if (G.audio) G.audio.sting(1); }
-    if (n === 0) { POL.pts = 0; if (POL.heat > 0 && G.onHeatLost) G.onHeatLost(); }
+    if (n === 0) { POL.pts = 0; POL.count = 0; POL.warned = false; if (POL.heat > 0 && G.onHeatLost) G.onHeatLost(); }
     POL.heat = n; POL.last.x = G.player.x; POL.last.z = G.player.z;
     if (G.hud) G.hud.heat(n);
   };
   POL.update = function (dt) {
     const pl = G.player;
-    if (POL.heat === 0) { POL.pts = Math.max(0, POL.pts - dt * 0.8); POL.seen = false; return; }
+    if (POL.heat === 0) { POL.pts = Math.max(0, POL.pts - dt * 0.8); if (POL.count && (G.now || 0) - POL.lastCrime > 45) { POL.count = 0; POL.warned = false; } POL.seen = false; return; }
     POL.t -= dt;
     if (POL.t <= 0) {
       POL.t = 0.25; let seen = false, units = 0;
@@ -306,7 +317,7 @@
       if (seen) { POL.last.x = pl.x; POL.last.z = pl.z; }
     }
     if (POL.seen) POL.unseen = 0; else POL.unseen += dt;
-    if (POL.unseen > EVADE[POL.heat] && !POL.lockMin) { POL.setHeat(0); return; }
+    if (POL.unseen > EVADE[POL.heat] * POL.D.evade && !POL.lockMin) { POL.setHeat(0); return; }
     // pathfinding field toward the suspect (or the last place they were seen)
     POL.bfsT -= dt;
     if (POL.bfsT <= 0) {
@@ -318,10 +329,10 @@
     }
     // reinforcements
     POL.spawnT -= dt;
-    const wantU = POL.heat + (POL.heat >= 4 ? 1 : 0);
+    const wantU = POL.D.units[POL.heat];
     if (POL.spawnT <= 0 && (POL.units || 0) < wantU) {
-      POL.spawnT = 2.2;
-      const c = candidateCell(G.MASK.car, 95, 150);
+      POL.spawnT = POL.D.every;
+      const c = candidateCell(G.MASK.car, POL.D.rMin, POL.D.rMax);
       if (c) {
         const h = headingFor(c[0], c[1], G.MASK.car);
         if (h >= 0 && !(G.inView && G.inView(G.cellX(c[0]), G.cellZ(c[1])) && G.dist(G.cellX(c[0]), G.cellZ(c[1]), pl.x, pl.z) < 110)) {
@@ -338,7 +349,7 @@
     if (pl.veh) { const d = V.doorPos(pl.veh, 1); tx = d.x; tz = d.z; }
     const d0 = G.dist(p.x, p.z, tx, tz);
     if (p.stun > 0) { p.speed = 0; return; }
-    const d = P.moveToward(p, tx, tz, d0 > 1.3 ? 6.3 : 0, dt, 10);
+    const d = P.moveToward(p, tx, tz, d0 > 1.3 ? POL.D.foot : 0, dt, 10);
     if (G.col.resolve(p.x, p.z, 0.3, OUT, 0.5)) { p.x = OUT.x; p.z = OUT.z; }
     p.y = G.damp(p.y, M.groundY(p.x, p.z), 12, dt);
     const plSp = Math.hypot(pl.vx, pl.vz);
