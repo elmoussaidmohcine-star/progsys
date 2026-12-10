@@ -172,7 +172,12 @@
     const t = I.touch; t.cx = 0; t.cy = 0;
     const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
     if (!isTouch) return;
-    const enable = () => { if (t.on) return; t.on = true; show('touch', true); };
+    const enable = () => { if (t.on) return; t.on = true; show('touch', true); document.body.classList.add('touch'); };
+    if (matchMedia('(pointer: coarse)').matches && !matchMedia('(hover: hover)').matches) enable();
+    // go full screen and ask the phone for landscape when a game starts (ignored where not allowed)
+    const land = () => { if (!t.on) return; try { const d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen; const r = f && !document.fullscreenElement ? f.call(d) : null; const lock = () => { try { const q = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (q && q.catch) q.catch(() => { }); } catch (e) { } }; if (r && r.then) r.then(lock, lock); else lock(); } catch (e) { } };
+    for (const id of ['b-new', 'b-cont', 'b-resume']) $(id).addEventListener('click', land);
+    $('b-anyway').addEventListener('click', () => document.body.classList.add('anyway'));
     addEventListener('touchstart', enable, { passive: true, once: true });
     const stick = $('stick'), knob = $('knob'); let sid = null, lid = null, lx = 0, ly = 0;
     const setStick = (e) => { const r = stick.getBoundingClientRect(); let x = (e.clientX - r.left - 65) / 50, y = (e.clientY - r.top - 65) / 50; const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } t.sx = x; t.sy = -y; knob.style.left = (40 + x * 40) + 'px'; knob.style.top = (40 + y * 40) + 'px'; };
@@ -181,16 +186,22 @@
     const endS = e => { if (e.pointerId === sid) { sid = null; t.sx = t.sy = 0; knob.style.left = '40px'; knob.style.top = '40px'; } };
     stick.addEventListener('pointerup', endS); stick.addEventListener('pointercancel', endS);
     const hold = (id, down, up) => { const b = $(id); b.addEventListener('pointerdown', e => { b.classList.add('down'); down(); e.preventDefault(); }); const u = () => { b.classList.remove('down'); if (up) up(); }; b.addEventListener('pointerup', u); b.addEventListener('pointercancel', u); b.addEventListener('pointerleave', u); };
-    hold('tb-gas', () => { t.gas = 1; }, () => { t.gas = 0; });
-    hold('tb-brake', () => { t.brk = 1; }, () => { t.brk = 0; });
+    const veh = () => !!(G.player && G.player.veh);
+    // big button: gas in a vehicle; on foot hit / fire / talk (E when a prompt is shown)
+    hold('tb-gas', () => { if (veh()) t.gas = 1; else if (game.prompt && game.prompt[0] === 'E') t.btn.actHit = true; else { t.btn.punchHit = true; t.btn.fireHold = true; } }, () => { t.gas = 0; t.btn.fireHold = false; });
+    hold('tb-brake', () => { if (veh()) t.brk = 1; else t.btn.jumpHit = true; }, () => { t.brk = 0; });
+    hold('tb-hb', () => { if (veh()) t.btn.hb = true; else t.btn.sprint = true; }, () => { t.btn.hb = false; t.btn.sprint = false; });
     hold('tb-enter', () => { t.btn.enterHit = true; });
-    hold('tb-act', () => { if (G.player.veh) t.btn.hornHit = true; else if (game.prompt && game.prompt[0] === 'E') t.btn.actHit = true; else t.btn.punchHit = true; });
-    hold('tb-hb', () => { if (G.player.veh) t.btn.hb = true; else t.btn.jumpHit = true; }, () => { t.btn.hb = false; });
+    hold('tb-act', () => { if (veh()) t.btn.hornHit = true; else I.hits.KeyX = true; });
+    hold('tb-map', () => { ui.map(game.state !== 'map'); });
     hold('tb-menu', () => { ui.pause(game.state === 'play'); });
     el.view.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' || lid !== null) return; lid = e.pointerId; lx = e.clientX; ly = e.clientY; });
     el.view.addEventListener('pointermove', e => { if (e.pointerId !== lid) return; I.mx += (e.clientX - lx) * 2.2; I.my += (e.clientY - ly) * 2.2; lx = e.clientX; ly = e.clientY; I.lastMouse = G.now; });
     const endL = e => { if (e.pointerId === lid) lid = null; }; el.view.addEventListener('pointerup', endL); el.view.addEventListener('pointercancel', endL);
-    ui.touchTick = () => { const v = G.player && G.player.veh; t.x = t.sx || 0; t.y = v ? ((t.gas || 0) - (t.brk || 0) || (t.sy || 0)) : (t.sy || 0); $('tb-hb').textContent = v ? 'Drift' : 'Jump'; $('tb-act').textContent = v ? 'Horn' : 'Act'; };
+    const lab = (id, x) => { const b = $(id); if (b.textContent !== x) b.textContent = x; };
+    ui.touchTick = () => { const v = veh(); t.x = t.sx || 0; t.y = v ? ((t.gas || 0) - (t.brk || 0) || (Math.abs(t.sy || 0) > 0.55 ? t.sy : 0)) : (t.sy || 0);
+      const e = !v && game.prompt && game.prompt[0] === 'E', armed = !v && G.player && G.player.weapon > 0;
+      lab('tb-gas', v ? 'Gas' : e ? 'Use' : armed ? 'Fire' : 'Hit'); lab('tb-brake', v ? 'Brake' : 'Jump'); lab('tb-hb', v ? 'Drift' : 'Run'); lab('tb-act', v ? 'Horn' : 'Gun'); };
     setInterval(() => { if (t.on) ui.touchTick(); }, 50);
   }
 
