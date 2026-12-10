@@ -359,7 +359,7 @@
         case 'flee': {
           let dx = p.x - p.fx, dz = p.z - p.fz; const d = Math.hypot(dx, dz) || 1;
           if (p.dodge > 0) { p.dodge -= dt; dx = p.dx; dz = p.dz; } else { dx /= d; dz /= d; }
-          const spd = p.dodge > 0 ? 6.5 : 4.6;
+          const spd = p.dodge > 0 ? 6.5 : (p.fleeSp || 4.6);
           moveToward(p, p.x + dx * 5, p.z + dz * 5, spd, dt, 10);
           if (G.col.resolve(p.x, p.z, 0.3, OUT, 0.5)) { p.x = OUT.x; p.z = OUT.z; p.fx -= OUT.nz * 3; p.fz += OUT.nx * 3; }
           p.y = G.damp(p.y, M.groundY(p.x, p.z), 12, dt);

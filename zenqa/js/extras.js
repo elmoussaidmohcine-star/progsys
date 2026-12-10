@@ -148,7 +148,7 @@
     if (!pl.veh && pl.down <= 0) for (const a of X.arms) {
       if (a.greet > 0) a.greet -= dt;
       if (G.dist(a.cx, a.cz, pl.x, pl.z) > 2.6) continue;
-      if (a.greet <= 0) { a.greet = 45; hud.say('Jawad', 'Salam a Sfayga. Hna l-hdid, machi l-khobz.|السلام أ سفايگة. هنا الحديد، ماشي الخبز'); }
+      if (a.greet <= 0) { a.greet = 45; hud.say('Jawad', 'Salam a Sfeygua. Hna l-hdid, machi l-khobz.|السلام أ سفيگة. هنا الحديد، ماشي الخبز'); }
       X.nearArm = a; break;
     }
     if (!X.nearArm && X.shopOpen) X.closeShop();
@@ -233,6 +233,15 @@
   G.thugAI = function (p, dt, OUT) {
     const pl = G.player, d = G.dist(p.x, p.z, pl.x, pl.z);
     p.y = G.damp(p.y, M.groundY(p.x, p.z), 12, dt);
+    if (p.passive) { p.speed = 0; p.aim = false; return; }
+    if (p.melee) {
+      if (d > 75) { p.speed = 0; return; }
+      if (d > 1.5) { P.moveToward(p, pl.x, pl.z, 3.8, dt, 8); if (G.col.resolve(p.x, p.z, 0.3, OUT, 0.5)) { p.x = OUT.x; p.z = OUT.z; } } else p.speed = 0;
+      p.shootT = (p.shootT === undefined ? 0.8 : p.shootT) - dt;
+      if (d < 1.7 && p.shootT <= 0 && !pl.veh && pl.down <= 0) { p.shootT = 1.1 + Math.random() * 0.5; p.punchT = 0.34; game.hurt(6 * POL.D.dmg, p); if (G.audio) G.audio.thud(pl.x, pl.z); }
+      if (p.punchT > 0) p.punchT -= dt;
+      return;
+    }
     if (d > 75 || pl.down > 0 && d < 3) { p.speed = 0; p.aim = false; return; }
     const los = G.col.los(p.x, p.z, pl.x, pl.z);
     if (d > (p.hold || 11) || !los) { P.moveToward(p, pl.x, pl.z, 3.4, dt, 8); if (G.col.resolve(p.x, p.z, 0.3, OUT, 0.5)) { p.x = OUT.x; p.z = OUT.z; } }

@@ -41,7 +41,7 @@
   const OUT = { hit: false, x: 0, z: 0, nx: 0, nz: 0, pen: 0 };
   let pl;
   function makePlayer() {
-    const s = M.poi.start;
+    const s = M.poi.zineb ? { x: M.poi.zineb.x - 3, z: M.poi.zineb.z + 7, th: 0 } : M.poi.start;
     pl = G.player = P.add(s.x, s.z, 'player', { skin: G.hex(0xc98f62), top: G.hex(0x1f8f8a), bot: G.hex(0x22283a), robe: null, hat: 0, hatCol: null, s: 1.03 }, { state: 'idle', th: s.th });
     Object.assign(pl, { veh: null, lastVeh: null, hp: 100, cash: 250, down: 0, jump: 0, stam: 1, enterCool: 0, inv: 0 });
   }
@@ -401,7 +401,7 @@
     for (const p of PK.list.slice()) PK.remove(p);
     for (const m of MK.list.slice()) MK.remove(m);
     setupServices();
-    const sp = s && s.done && s.done.length ? M.poi.riad : M.poi.start;
+    const sp = s && s.done && s.done.length ? M.poi.riad : (M.poi.zineb ? { x: M.poi.zineb.x - 3, z: M.poi.zineb.z + 7, th: 0 } : M.poi.start);
     respawn({ x: sp.x + (s && s.done && s.done.length ? 2.5 : 0), z: sp.z }, sp === M.poi.riad ? Math.PI / 2 : 0); pl.inv = 0;
     if (G.missions) G.missions.reset();
     cam.cine = null; cam.pitch = 0.3; cam.yaw = pl.th; updateCamera(0, true);
