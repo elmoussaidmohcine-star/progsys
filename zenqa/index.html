@@ -74,36 +74,61 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--mint);outline-o
 
 /* ---------- screens ---------- */
 .screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto}
-#title{justify-content:flex-start;background:linear-gradient(90deg,rgba(15,20,48,.94) 0,rgba(15,20,48,.78) 38%,rgba(15,20,48,0) 72%)}
-#title .col{max-width:480px;margin-left:min(6vw,80px)}
-.logo{font-family:var(--display);font-size:clamp(84px,15vw,170px);line-height:.8;color:var(--saffron);letter-spacing:2px;text-shadow:5px 5px 0 var(--majorelle)}
-.logo-ar{font-family:var(--display);font-size:clamp(30px,5vw,54px);color:var(--mint);line-height:1;margin:6px 0 2px}
-.tag{font-weight:600;font-size:16px;letter-spacing:3px;text-transform:uppercase;margin:10px 0 26px}
-.menu{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
-.btn{font-family:var(--display);font-size:26px;letter-spacing:.5px;padding:8px 26px 5px;min-width:250px;text-align:left;background:var(--majorelle);border:0;border-radius:4px;color:#fff;box-shadow:4px 4px 0 rgba(0,0,0,.35);transition:transform .08s,background .15s}
-.btn:hover{background:#5263f0;transform:translateX(4px)}
-.btn:active{transform:translate(2px,2px)}
-.btn.alt{background:var(--saffron);color:#1a1436}
-.btn.alt:hover{background:#ffcb52}
-.btn.ghost{background:rgba(244,234,214,.12);box-shadow:none;font-size:20px}
-.keys{margin-top:24px;font-size:13px;line-height:1.9;opacity:.92}
-.keys kbd{font-family:var(--body);font-weight:800;font-size:11px;background:var(--cream);color:var(--night);border-radius:4px;padding:2px 6px;margin-right:3px}
-#pause,#mapscr{background:rgba(10,13,36,.86)}
-.panel{background:var(--night-2);border:3px solid var(--saffron);border-radius:8px;padding:22px 30px;max-width:540px;width:100%;max-height:96vh;overflow-y:auto}
-.panel h2{font-family:var(--display);font-weight:400;font-size:44px;margin:0 0 14px;color:var(--saffron);line-height:1}
-.row{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:12px 0;font-weight:600}
-.seg{display:flex;gap:4px}
-.seg button{background:rgba(244,234,214,.12);border:0;border-radius:4px;padding:6px 12px;font-weight:600;font-size:14px}
-.seg button.on{background:var(--mint);color:var(--night)}
-input[type=range]{accent-color:var(--mint);width:160px}
-.stats{font-size:13px;line-height:1.8;opacity:.9;margin:14px 0;border-top:1px solid rgba(244,234,214,.2);padding-top:12px}
+/* title: letterboxed live city, logo top-left, text menu bottom-left */
+#title{padding:0;display:block;background:linear-gradient(90deg,rgba(0,0,0,.82) 0,rgba(0,0,0,.5) 34%,rgba(0,0,0,0) 66%),linear-gradient(0deg,rgba(0,0,0,.7) 0,rgba(0,0,0,0) 40%)}
+#title:before,#title:after{content:'';position:absolute;left:0;right:0;height:7vh;background:#000}
+#title:before{top:0}#title:after{bottom:0}
+#title .col{position:absolute;left:min(6vw,84px);top:7vh;bottom:7vh;width:min(480px,88vw);display:flex;flex-direction:column;padding:4vh 0 3vh}
+.logo{font-family:var(--display);font-size:clamp(76px,13vw,150px);line-height:.8;color:#fff;letter-spacing:2px;text-shadow:4px 4px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,7px 7px 0 var(--saffron)}
+.logo-ar{font-family:var(--display);font-size:clamp(26px,4.4vw,46px);color:var(--saffron);line-height:1;margin:8px 0 2px;text-shadow:2px 2px 0 #000}
+.tag{font-weight:800;font-size:13px;letter-spacing:4px;text-transform:uppercase;margin:10px 0 0;opacity:.9}
+.chapter{margin-top:6px;font-size:13px;font-weight:600;letter-spacing:1px;color:var(--saffron)}
+#title .menu{margin-top:auto}
+.menu{display:flex;flex-direction:column;gap:2px;align-items:stretch}
+.btn{font-family:var(--body);font-weight:800;font-size:19px;letter-spacing:2.5px;text-transform:uppercase;padding:11px 18px;min-width:250px;text-align:left;background:rgba(0,0,0,.55);border:0;border-left:4px solid transparent;border-radius:0;color:#e9e4d6;transition:background .12s,color .12s,padding .12s}
+.btn:hover,.btn:focus-visible{background:#fff;color:#000;padding-left:26px;outline:0}
+.btn:active{background:var(--saffron)}
+.btn.alt{border-left-color:var(--saffron);color:#fff}
+.btn.ghost{font-size:15px}
+.keys{font-size:13px;line-height:2;opacity:.95}
+.keys kbd{font-family:var(--body);font-weight:800;font-size:11px;background:#fff;color:#000;border-radius:2px;padding:2px 6px;margin-right:3px}
+#title .keys{margin-top:14px;background:rgba(0,0,0,.6);padding:10px 14px;border-left:4px solid var(--saffron)}
+.tip{position:absolute;right:min(4vw,50px);bottom:calc(7vh + 18px);max-width:340px;text-align:right;font-size:13px;line-height:1.5;font-weight:600;text-shadow:0 1px 3px #000}
+.tip b{display:block;color:var(--saffron);letter-spacing:3px;font-size:11px;text-transform:uppercase}
+/* pause: full-screen tabbed menu */
+#pause,#mapscr{background:rgba(0,0,0,.8);backdrop-filter:blur(5px) saturate(.6);-webkit-backdrop-filter:blur(5px) saturate(.6)}
+#pause{align-items:flex-start;padding:5vh 4vw}
+.panel{width:100%;max-width:980px;margin:0 auto;max-height:90vh;display:flex;flex-direction:column}
+.pm-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:10px}
+.panel h2{font-family:var(--display);font-weight:400;font-size:clamp(40px,6vw,64px);margin:0;color:#fff;line-height:.9;text-shadow:3px 3px 0 var(--saffron)}
+.pm-who{text-align:right;font-weight:800;letter-spacing:2px;text-transform:uppercase;font-size:13px;line-height:1.5}
+.pm-who span{display:block;color:var(--saffron);font-size:11px;letter-spacing:3px}
+#pm-tabs{display:flex;gap:3px;flex-wrap:wrap}
+#pm-tabs button{flex:1;min-width:92px;background:rgba(0,0,0,.6);border:0;border-top:4px solid transparent;padding:10px 8px 9px;font-weight:800;font-size:13px;letter-spacing:2.5px;text-transform:uppercase;color:#bdb8ab}
+#pm-tabs button:hover{color:#fff}
+#pm-tabs button.on{background:#fff;color:#000;border-top-color:var(--saffron)}
+.pm-body{background:rgba(0,0,0,.55);margin-top:3px;padding:14px;overflow-y:auto;min-height:300px}
+.pm-body section{display:none}.pm-body section.on{display:block}
+.pm-foot{display:flex;justify-content:flex-end;gap:18px;margin-top:8px;font-size:12px;font-weight:600;letter-spacing:1px;opacity:.85}
+.pm-foot kbd{font-family:var(--body);font-weight:800;font-size:11px;background:#fff;color:#000;border-radius:2px;padding:2px 6px;margin-right:5px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 3px;padding:9px 14px;font-weight:800;font-size:13px;letter-spacing:2px;text-transform:uppercase;background:rgba(255,255,255,.06);flex-wrap:wrap}
+.row:hover{background:rgba(255,255,255,.12)}
+.seg{display:flex;gap:3px;flex-wrap:wrap}
+.seg button{background:rgba(255,255,255,.1);border:0;border-radius:0;padding:6px 12px;font-weight:800;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#cfcabd}
+.seg button.on{background:var(--saffron);color:#000}
+input[type=range]{accent-color:var(--saffron);width:180px}
+.stats{font-size:14px;line-height:2.1;font-weight:600}
+.credits{opacity:.75;font-size:11px;line-height:1.6;margin-top:12px}
 #mapscr .inner{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap;justify-content:center}
-#bigmap{width:min(78vh,92vw);height:min(78vh,92vw);border:3px solid var(--saffron);border-radius:6px;background:var(--night)}
-.legend{font-size:14px;line-height:2;font-weight:600;max-width:220px}
-.legend h2{font-family:var(--display);font-weight:400;font-size:34px;margin:0 0 6px;color:var(--saffron)}
+#bigmap{width:min(78vh,92vw);height:min(78vh,92vw);border:3px solid #fff;background:var(--night)}
+.legend{font-size:13px;line-height:2.1;font-weight:800;letter-spacing:1px;text-transform:uppercase;max-width:230px;background:rgba(0,0,0,.55);padding:14px 16px}
+.legend h2{font-family:var(--display);font-weight:400;font-size:38px;margin:0 0 6px;color:#fff;text-shadow:2px 2px 0 var(--saffron);text-transform:none;letter-spacing:0}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:-1px}
-#loading{position:fixed;inset:0;background:var(--night);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px}
-#loading .logo{font-size:90px}
+#loading{position:fixed;inset:0;background:#000;display:flex;align-items:flex-start;justify-content:flex-end;flex-direction:column;gap:8px;padding:0 min(6vw,84px) 11vh}
+#loading:after{content:'';position:absolute;left:0;right:0;bottom:7vh;height:5px;background:repeating-linear-gradient(110deg,var(--saffron) 0 26px,#000 26px 52px);background-size:200% 100%;animation:ldg 1.1s linear infinite}
+@keyframes ldg{to{background-position:-57px 0}}
+#loading .logo{font-size:clamp(70px,11vw,120px)}
+@media (max-width:760px){#pm-tabs button{font-size:10px;letter-spacing:.3px;min-width:0;padding:10px 2px 9px}.tip{display:none}.btn{font-size:16px;padding:9px 14px}}
 
 /* ---------- touch ---------- */
 #touch{position:fixed;inset:0;pointer-events:none}
@@ -152,41 +177,58 @@ input[type=range]{accent-color:var(--mint);width:160px}
     <div class="logo">ZENQA</div>
     <div class="logo-ar" lang="ar" dir="rtl">زنقة</div>
     <div class="tag">Marrakech · streets of the red city</div>
+    <div class="chapter">SFEYGUA — Les nuits de Marrakech</div>
     <div class="menu">
       <button class="btn alt hidden" id="b-cont">Continue</button>
       <button class="btn" id="b-new">New game</button>
+      <button class="btn" id="b-keys">Controls</button>
     </div>
-    <div class="keys">
+    <div class="keys hidden" id="t-keys">
       <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move / drive &nbsp; <kbd>Mouse</kbd> look &nbsp; <kbd>Shift</kbd> sprint</div>
-      <div><kbd>F</kbd> enter / exit vehicle &nbsp; <kbd>Space</kbd> handbrake / jump &nbsp; <kbd>E</kbd> interact</div>
-      <div><kbd>Click</kbd> punch / shoot &nbsp; <kbd>X</kbd> draw pistol &nbsp; <kbd>H</kbd> horn &nbsp; <kbd>C</kbd> camera &nbsp; <kbd>R</kbd> radio &nbsp; <kbd>M</kbd> map &nbsp; <kbd>Esc</kbd> pause</div>
+      <div><kbd>F</kbd> enter / exit vehicle &nbsp; <kbd>Space</kbd> handbrake / jump, climb walls &nbsp; <kbd>E</kbd> interact</div>
+      <div><kbd>Click</kbd> punch / shoot &nbsp; <kbd>X</kbd> weapon &nbsp; <kbd>H</kbd> horn &nbsp; <kbd>C</kbd> camera &nbsp; <kbd>R</kbd> radio &nbsp; <kbd>M</kbd> map &nbsp; <kbd>Esc</kbd> pause</div>
     </div>
   </div>
+  <div class="tip"><b>Tip</b><span id="tip-txt">Jump next to a wall to climb it.</span></div>
 </div>
 
 <div id="pause" class="screen hidden">
   <div class="panel">
-    <h2>Paused</h2>
-    <div class="menu">
-      <button class="btn alt" id="b-resume">Resume</button>
-      <button class="btn ghost" id="b-map">City map</button>
-    </div>
+    <div class="pm-head"><h2>Paused</h2><div class="pm-who"><span>Marrakech</span>Sfeygua</div></div>
+    <nav id="pm-tabs"><button data-t="game" class="on">Game</button><button data-t="set">Settings</button><button data-t="audio">Audio</button><button data-t="stats">Stats</button><button data-t="keys">Controls</button></nav>
+    <div class="pm-body">
+      <section data-t="game" class="on">
+        <div class="menu">
+          <button class="btn alt" id="b-resume">Resume</button>
+          <button class="btn" id="b-map">City map</button>
+          <button class="btn" id="b-quit">Quit to title</button>
+        </div>
+        <div class="keys" style="margin-top:14px">Sleep at the riad in the Medina to save. Body shops clear police heat. Moul l’hanout sells food and bullets (<kbd>B</kbd>); the armurerie sells guns.</div>
+      </section>
+      <section data-t="set">
     <div class="row"><span>Graphics</span><div class="seg" id="q-seg"><button data-q="0">Low</button><button data-q="1">Medium</button><button data-q="2">High</button></div></div>
     <div class="row"><span>Difficulty</span><div class="seg" id="d-seg"><button data-d="0">Easy</button><button data-d="1">Medium</button><button data-d="2">Hard</button></div></div>
     <div class="row"><span>People</span><div class="seg" id="p-seg"><button data-p="0">Few</button><button data-p="1">Normal</button><button data-p="2">Busy</button><button data-p="3">Souk day</button></div></div>
+      </section>
+      <section data-t="audio">
+    <div class="row"><label for="vol">Volume</label><input id="vol" type="range" min="0" max="100" value="80"></div>
     <div class="row"><span>Music on foot</span><div class="seg" id="m-seg"><button data-m="0">Off</button><button data-m="1">On</button></div></div>
     <div class="row"><span>Station</span><div class="seg" id="s-seg"><button data-s="-1" aria-label="Previous station">‹</button><button id="s-name" data-s="0" class="on" style="min-width:190px">—</button><button data-s="1" aria-label="Next station">›</button><button data-s="2" title="Next track">♪ next</button></div></div>
     <div class="row"><span>Passers-by voices</span><div class="seg" id="v-seg"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
     <div class="row"><span>Street ambience</span><div class="seg" id="a-seg"><button data-a="0">Off</button><button data-a="1">On</button></div></div>
-    <div class="row"><label for="vol">Volume</label><input id="vol" type="range" min="0" max="100" value="80"></div>
-    <div class="stats" id="stats"></div>
-    <div class="keys">
-      <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp; <kbd>F</kbd> vehicle &nbsp; <kbd>Space</kbd> handbrake / jump &nbsp; <kbd>E</kbd> interact</div>
-      <div><kbd>Click</kbd> punch / shoot &nbsp; <kbd>X</kbd> / <kbd>1</kbd>–<kbd>6</kbd> weapon &nbsp; <kbd>H</kbd> horn &nbsp; <kbd>G</kbd> siren &nbsp; <kbd>C</kbd> camera &nbsp; <kbd>R</kbd> radio &nbsp; <kbd>M</kbd> map</div>
-      <div>Sleep at the riad in the Medina to save. Body shops clear police heat. Moul l’hanout sells food, bullets (<kbd>B</kbd>) and guns (<kbd>N</kbd>).</div>
-      <div style="opacity:.75;font-size:11px;line-height:1.5;margin-top:6px">Pedestrians: Microsoft Rocketbox avatars (MIT). Voices: seven Moroccan speakers from the AtlasIA DODa audio dataset (MIT / CC BY 4.0). Street ambience recorded in Marrakech by Udo Noll (CC BY 3.0) and blackhole-factory (public domain), radio aporee. Radio — real recordings: Gnawa from Jemaa el-Fna (ayankoko, CC BY-ND 4.0) · Maâlem Amam, Maâlem Aziz Arradi (CC BY-NC-ND) · Amazigh Festival 1 &amp; 2 (Neurasys, CC BY-NC-ND 3.0) · Âaita Baidaouiya, 1929 (public domain) — via Internet Archive &amp; Wikimedia Commons.</div>
+      </section>
+      <section data-t="stats"><div class="stats" id="stats"></div></section>
+      <section data-t="keys">
+        <div class="keys">
+          <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move / drive &nbsp; <kbd>Mouse</kbd> look &nbsp; <kbd>Shift</kbd> sprint</div>
+          <div><kbd>F</kbd> enter / exit vehicle &nbsp; <kbd>Space</kbd> handbrake / jump — next to a wall: climb</div>
+          <div><kbd>Click</kbd> punch / shoot &nbsp; <kbd>X</kbd> / <kbd>1</kbd>–<kbd>6</kbd> weapon &nbsp; <kbd>E</kbd> interact</div>
+          <div><kbd>H</kbd> horn &nbsp; <kbd>G</kbd> siren &nbsp; <kbd>C</kbd> camera &nbsp; <kbd>R</kbd> radio &nbsp; <kbd>M</kbd> map &nbsp; <kbd>Esc</kbd> pause</div>
+        </div>
+        <div class="credits">Pedestrians: Microsoft Rocketbox avatars (MIT). Voices: seven Moroccan speakers from the AtlasIA DODa audio dataset (MIT / CC BY 4.0). Street ambience recorded in Marrakech by Udo Noll (CC BY 3.0) and blackhole-factory (public domain), radio aporee. Radio — real recordings: Gnawa from Jemaa el-Fna (ayankoko, CC BY-ND 4.0) · Maâlem Amam, Maâlem Aziz Arradi (CC BY-NC-ND) · Amazigh Festival 1 &amp; 2 (Neurasys, CC BY-NC-ND 3.0) · Âaita Baidaouiya, 1929 (public domain) — via Internet Archive &amp; Wikimedia Commons.</div>
+      </section>
     </div>
-    <div class="menu" style="margin-top:16px"><button class="btn ghost" id="b-quit">Quit to title</button></div>
+    <div class="pm-foot"><span><kbd>Esc</kbd>Resume</span><span><kbd>M</kbd>Map</span></div>
   </div>
 </div>
 
@@ -236,6 +278,13 @@ input[type=range]{accent-color:var(--mint);width:160px}
 <script src="js/extras.js"></script>
 <script>
 (function(){
+  var tabs=document.getElementById('pm-tabs');
+  tabs.addEventListener('click',function(e){ var t=e.target.getAttribute('data-t'); if(!t) return;
+    tabs.querySelectorAll('button').forEach(function(b){ b.classList.toggle('on',b===e.target); });
+    document.querySelectorAll('.pm-body section').forEach(function(x){ x.classList.toggle('on',x.getAttribute('data-t')===t); }); });
+  document.getElementById('b-keys').addEventListener('click',function(){ document.getElementById('t-keys').classList.toggle('hidden'); });
+  var tips=['Jump next to a wall to climb it.','Three crimes on Medium before anyone calls the police.','Body shops clear police heat.','The crimson star on the map is your next story mission.','Sleep at the riad in the Medina to save.','Press X to draw a weapon, 1–6 to choose one.'];
+  document.getElementById('tip-txt').textContent=tips[Math.floor(Math.random()*tips.length)];
   function start(){
     var msg=document.getElementById('loadmsg');
     if(!window.THREE){ msg.textContent='Could not load the 3D engine — check your connection and reload.'; return; }
