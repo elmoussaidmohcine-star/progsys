@@ -279,6 +279,23 @@
     if (inb(i, j)) { col.circles.push(c); col.cgrid[idx(i, j)].push(c); }
     return c;
   };
+  // highest box top under (x,z) that is not above yMax — what you can stand on
+  col.floor = function (x, z, yMax) {
+    const i = G.toCell(x), j = G.toCell(z); if (!inb(i, j)) return 0; const bs = col.grid[idx(i, j)]; let f = 0;
+    for (let q = 0; q < bs.length; q++) { const b = bs[q]; if (b.h <= yMax && b.h > f && x > b.x0 - 0.22 && x < b.x1 + 0.22 && z > b.z0 - 0.22 && z < b.z1 + 0.22) f = b.h; }
+    return f;
+  };
+  // nearest wall within reach whose top is between y0 and y1 — for climbing. Fills out {x,z,h}
+  col.ledge = function (x, z, reach, y0, y1, out) {
+    let best = reach * reach, ok = false;
+    for (let j = G.toCell(z - reach); j <= G.toCell(z + reach); j++) for (let i = G.toCell(x - reach); i <= G.toCell(x + reach); i++) {
+      if (!inb(i, j)) continue; const bs = col.grid[idx(i, j)];
+      for (let q = 0; q < bs.length; q++) { const b = bs[q]; if (b.h <= y0 || b.h > y1) continue;
+        const cx = x < b.x0 ? b.x0 : x > b.x1 ? b.x1 : x, cz = z < b.z0 ? b.z0 : z > b.z1 ? b.z1 : z, d2 = (x - cx) * (x - cx) + (z - cz) * (z - cz);
+        if (d2 < best) { best = d2; ok = true; out.x = cx; out.z = cz; out.h = b.h; } }
+    }
+    return ok;
+  };
   // push a circle (x,z,r) out of static geometry. Returns hit normal info in `out` {x,z,nx,nz,hit}
   col.resolve = function (x, z, r, out, minH) {
     out.hit = false; out.nx = 0; out.nz = 0; out.pen = 0;

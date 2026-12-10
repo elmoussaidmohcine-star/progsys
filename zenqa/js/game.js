@@ -56,7 +56,7 @@
     if (pl.down > 0) {
       pl.down -= dt; pl.state = 'down'; pl.tilt = Math.min(1, pl.tilt + dt * 6);
       const f = Math.exp(-4 * dt); pl.vx *= f; pl.vz *= f; pl.x += pl.vx * dt; pl.z += pl.vz * dt;
-      if (G.col.resolve(pl.x, pl.z, 0.32, OUT, 0.5)) { pl.x = OUT.x; pl.z = OUT.z; }
+      if (G.col.resolve(pl.x, pl.z, 0.32, OUT, Math.max(0.5, pl.y + 0.4))) { pl.x = OUT.x; pl.z = OUT.z; }
       pl.y = M.groundY(pl.x, pl.z); pl.speed = 0;
       if (pl.down <= 0) { pl.state = 'idle'; pl.tilt = 0; }
       return;
@@ -70,7 +70,7 @@
     pl.vx = G.damp(pl.vx, dx * sp, 12, dt); pl.vz = G.damp(pl.vz, dz * sp, 12, dt);
     pl.x += pl.vx * dt; pl.z += pl.vz * dt;
     pl.speed = Math.hypot(pl.vx, pl.vz); pl.phase += pl.speed * dt * 3.3;
-    if (G.col.resolve(pl.x, pl.z, 0.32, OUT, 0.5)) { pl.x = OUT.x; pl.z = OUT.z; }
+    if (G.col.resolve(pl.x, pl.z, 0.32, OUT, Math.max(0.5, pl.y + 0.4))) { pl.x = OUT.x; pl.z = OUT.z; }
     G.props.near(pl.x, pl.z, 1, p => {
       if (!p.def.solid) return;
       for (let q = 0; q < (p.x2 !== undefined ? 2 : 1); q++) { const qx = q ? p.x2 : p.x, qz = q ? p.z2 : p.z, rr = (q ? p.rr2 : Math.min(p.r, 1.9)) + 0.3, ex = pl.x - qx, ez = pl.z - qz, d = Math.hypot(ex, ez); if (d < rr && d > 0.001) { pl.x += ex / d * (rr - d); pl.z += ez / d * (rr - d); } }
@@ -88,9 +88,22 @@
       }
     }
     // jump
-    const gy = M.groundY(pl.x, pl.z);
-    if (pl.jump > 0 || pl.y > gy + 0.01) { pl.vy -= 16 * dt; pl.y += pl.vy * dt; pl.jump = 1; if (pl.y <= gy) { pl.y = gy; pl.vy = 0; pl.jump = 0; } }
-    else { pl.y = G.damp(pl.y, gy, 18, dt); if (I.hit('Space') || I.touch.btn.jumpHit) { pl.vy = 5.6; pl.y += 0.02; pl.jump = 1; I.touch.btn.jumpHit = false; } }
+    const gy = Math.max(M.groundY(pl.x, pl.z), G.col.floor(pl.x, pl.z, pl.y + 0.4));
+    if (pl.mant) { // climbing a wall: go up hand over hand, then step onto the top
+      const m = pl.mant; m.t -= dt; pl.jump = 1; pl.vx = pl.vz = 0; pl.th += G.angDiff(pl.th, Math.atan2(m.dx, m.dz)) * Math.min(1, 14 * dt);
+      if (pl.y < m.h + 0.08) { pl.y = Math.min(m.h + 0.08, pl.y + (2.6 + (m.h - m.y0) * 0.9) * dt); pl.vy = 0; pl.handsUp = true; }
+      else { pl.handsUp = false; pl.x += m.dx * 3.2 * dt; pl.z += m.dz * 3.2 * dt; m.in += 3.2 * dt; }
+      if (m.in > 0.75 || m.t <= 0 || pl.down > 0) { pl.mant = null; pl.handsUp = false; pl.vy = 0; }
+    }
+    else if (pl.jump > 0 || pl.y > gy + 0.01) {
+      pl.vy -= 16 * dt; pl.y += pl.vy * dt; pl.jump = 1;
+      if (pl.y <= gy) { if (pl.vy < -13 && pl.inv <= 0) game.hurt((-pl.vy - 13) * 9, null); pl.y = gy; pl.vy = 0; pl.jump = 0; }
+      else if (pl.vy > -6 && (I.hit('Space') || I.touch.btn.jumpHit)) { I.touch.btn.jumpHit = false; grab(); }
+    }
+    else {
+      pl.y = G.damp(pl.y, gy, 18, dt);
+      if (I.hit('Space') || I.touch.btn.jumpHit) { I.touch.btn.jumpHit = false; if (!grab()) { pl.vy = 5.6; pl.y += 0.02; pl.jump = 1; } }
+    }
     pl.state = 'idle';
     // punch
     if (pl.punchT > 0) pl.punchT -= dt;
@@ -133,7 +146,7 @@
     } else if (v.def.cop && POL.heat === 0 && !quiet) POL.crime(9, v.x, v.z);
     if (v.rider) { P.dismount(v.rider); }
     v.ai = null; v.driver = 'player'; v.touched = true; v.parked = false; v.siren = false;
-    pl.veh = v; pl.lastVeh = v; pl.hide = !v.def.bike; pl.sit = !!v.def.bike; pl.down = 0; pl.state = 'idle'; pl.tilt = 0; pl.jump = 0; pl.handsUp = false;
+    pl.veh = v; pl.lastVeh = v; pl.hide = !v.def.bike; pl.sit = !!v.def.bike; pl.down = 0; pl.state = 'idle'; pl.tilt = 0; pl.jump = 0; pl.mant = null; pl.handsUp = false;
     pl.enterCool = 0.4;
     if (G.hud && !quiet) G.hud.toast(v.def.name, G.audio && !v.def.cop ? '♪ ' + G.audio.stations[G.audio.station] + '  ·  R' : '');
     if (G.audio) G.audio.door();
@@ -408,6 +421,16 @@
     game.state = 'play'; G.hud.show(true);
     if (!s) setTimeout(() => { G.hud.toast('Guéliz', 'Marrakech'); }, 600);
   };
+  const LEDGE = { x: 0, z: 0, h: 0 };
+  // jump next to a wall you can reach: climb it
+  function grab() {
+    if (!G.col.ledge(pl.x, pl.z, 1.15, pl.y + 0.4, pl.y + 4.6, LEDGE)) return false;
+    let dx = LEDGE.x - pl.x, dz = LEDGE.z - pl.z; const d = Math.hypot(dx, dz);
+    if (d < 0.05) { dx = Math.sin(pl.th); dz = Math.cos(pl.th); } else { dx /= d; dz /= d; }
+    if (pl.speed > 0.5 && (pl.vx * dx + pl.vz * dz) < -0.3 * pl.speed) return false;   // running away from it: plain jump
+    pl.mant = { dx, dz, h: LEDGE.h, y0: pl.y, in: 0, t: 4 }; pl.jump = 1; pl.vy = 0; if (G.audio && G.audio.thud) G.audio.thud(pl.x, pl.z);
+    return true;
+  }
   let last = 0, acc = 0, fpsT = 0, fpsN = 0;
   function step(dt) {
     readAxes();
@@ -434,9 +457,9 @@
       readAxes();
       game.hour = 17.9; TR.update(dt); for (let k = 0; k < V.list.length; k++) V.step(V.list[k], dt); V.collide(); P.update(dt);
     } else if (!paused) {
-      acc += dt; let n = 0;
-      while (acc >= 1 / 60 && n < 4) { step(1 / 60); acc -= 1 / 60; n++; }
-      if (n === 4) acc = 0;
+      // one simulation step per displayed frame (split only when a frame is long), so the picture
+      // never repeats or skips a step on screens that are not exactly 60 Hz
+      const n = Math.max(1, Math.ceil(dt / 0.021)); for (let k = 0; k < n; k++) step(dt / n);
     }
     if (G.ui) G.ui.keys();
     // visuals
