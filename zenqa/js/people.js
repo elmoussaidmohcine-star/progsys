@@ -151,17 +151,17 @@
     const trad = zone === Z.MEDINA || zone === Z.SOUK || zone === Z.KASBAH || zone === Z.JEMAA || zone === Z.KOUTOUBIA ? 0.55 : 0.2;
     const q = r();
     if (q < trad * 0.55) { L.robe = ROBES[Math.floor(r() * ROBES.length)]; L.top = L.robe; L.bot = G.mul(L.robe, 0.8); const h = r(); if (h < 0.3) { L.hat = 4; L.hatCol = L.robe; } else if (h < 0.42) { L.hat = 2; L.hatCol = hex(0xa81f1f); } else if (h < 0.6) { L.hat = 1; L.hatCol = hex(0xe9e2d0); } }
-    else if (q < trad) { L.robe = KAFTAN[Math.floor(r() * KAFTAN.length)]; L.top = L.robe; L.bot = G.mul(L.robe, 0.8); L.hat = 3; L.hatCol = r() < 0.5 ? L.robe : KAFTAN[Math.floor(r() * KAFTAN.length)]; L.s *= 0.95; }
+    else if (q < trad * 0.72) { L.robe = KAFTAN[Math.floor(r() * KAFTAN.length)]; L.top = L.robe; L.bot = G.mul(L.robe, 0.8); L.hat = 3; L.hatCol = r() < 0.5 ? L.robe : KAFTAN[Math.floor(r() * KAFTAN.length)]; L.s *= 0.95; }
     else {
       L.top = TOPS[Math.floor(r() * TOPS.length)]; L.bot = BOTS[Math.floor(r() * BOTS.length)];
-      const h = r(); if (h < 0.18) { L.hat = 1; L.hatCol = TOPS[Math.floor(r() * TOPS.length)]; } else if (h < 0.3 && (zone === Z.JEMAA || zone === Z.MENARA || zone === Z.GUELIZ)) { L.hat = 5; L.hatCol = hex(0xe8d9a8); } else if (h < 0.4) { L.hat = 3; L.hatCol = KAFTAN[Math.floor(r() * KAFTAN.length)]; }
+      const h = r(); if (h < 0.18) { L.hat = 1; L.hatCol = TOPS[Math.floor(r() * TOPS.length)]; } else if (h < 0.3 && (zone === Z.JEMAA || zone === Z.MENARA || zone === Z.GUELIZ)) { L.hat = 5; L.hatCol = hex(0xe8d9a8); } else if (h < 0.33) { L.hat = 3; L.hatCol = KAFTAN[Math.floor(r() * KAFTAN.length)]; }
     }
     return P.finishLook(L, r);
   };
   // gender, hair and beard from the outfit
   P.finishLook = function (L, r) {
     r = r || Math.random;
-    if (L.fem === undefined) L.fem = L.hat === 3 || (!L.robe && !L.hat && r() < 0.3);
+    if (L.fem === undefined) L.fem = L.hat === 3 || (!L.robe && !L.hat && r() < 0.1);
     if (L.fem && L.hat !== 3) L.s *= 0.95;
     if (L.hair === undefined) L.hair = L.hat === 3 || L.hat === 4 ? 0 : L.fem ? 2 : r() < 0.1 ? 0 : 1;
     if (!L.hairCol) L.hairCol = HAIRS[Math.floor(r() * r() * HAIRS.length * 1.25) % HAIRS.length];
@@ -286,6 +286,7 @@
   const OUT = { hit: false, x: 0, z: 0, nx: 0, nz: 0, pen: 0 };
   P.knock = function (p, vx, vz, dmg, by) {
     if (p.state === 'dead') return;
+    if (p.look && p.look.fem && p.kind !== 'player') { if (!p.npc && !p.veh) { p.state = 'flee'; p.t = 5; p.fx = p.x - vx; p.fz = p.z - vz; p.nav = null; } return; }
     if (p.veh) P.dismount(p);
     p.hp -= dmg; p.state = p.hp <= 0 ? 'dead' : 'down'; p.t = p.hp <= 0 ? 22 : 3 + Math.random() * 3;
     p.vx = vx; p.vz = vz; p.vy = 2.5 + Math.min(6, Math.hypot(vx, vz) * 0.25); p.tilt = 0.01; p.handsUp = false; p.sit = false; p.nav = null;
@@ -373,11 +374,12 @@
           if (G.col.resolve(p.x, p.z, 0.3, OUT, 0.5)) { p.x = OUT.x; p.z = OUT.z; p.vx *= 0.3; p.vz *= 0.3; }
           if (p.t <= 0) {
             if (p.state === 'dead') { if (G.dist(p.x, p.z, pl.x, pl.z) > 30 || p.t < -20) { P.remove(p); } }
-            else { p.tilt = 0; if (p.kind === 'cop') { p.state = 'cop'; } else if (p.npc) { p.state = 'idle'; } else { p.state = 'flee'; p.t = 5; p.fx = pl.x; p.fz = pl.z; } }
+            else { p.tilt = 0; if (p.kind === 'cop') { p.state = 'cop'; } else if (p.thug) { p.state = 'thug'; } else if (p.npc) { p.state = 'idle'; } else { p.state = 'flee'; p.t = 5; p.fx = pl.x; p.fz = pl.z; } }
           }
           break;
         }
         case 'cop': G.police.footCop(p, dt, OUT); break;
+        case 'thug': if (G.thugAI) G.thugAI(p, dt, OUT); break;
         case 'board': {           // walking to a vehicle (mission passengers)
           const d = moveToward(p, p.tx, p.tz, 3.2, dt, 9);
           if (G.col.resolve(p.x, p.z, 0.3, OUT, 0.5)) { p.x = OUT.x; p.z = OUT.z; }

@@ -274,6 +274,7 @@
 
   // ---------------------------------------------------------------- police & heat
   POL.crime = function (pts, x, z, quiet) {
+    if (G.missions && G.missions.noHeat) return;
     if (POL.lock < 0) return;
     let wit = 0.6;
     for (const v of V.list) if (v.def.cop && !v.wreck && (v.ai || v.driver) && v.driver !== 'player' && G.dist(v.x, v.z, x, z) < 70) wit = 1;

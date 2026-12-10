@@ -5,7 +5,7 @@
   const $ = id => document.getElementById(id);
   const hud = G.hud = {}, ui = G.ui = {};
   let el = {}, mapCv, mctx, bctx, PXC = 8, toastT = 0, bannerT = 0, zoneT = 0, lastZone = -1, cashT = 0, subQ = [], subT = 0, flashT = 0, shownCash = -1, lastHeat = -1;
-  const BL = { home: '#4ee0c8', spray: '#ff9f43', clinic: '#ff6b81', police: '#5b8cff', food: '#e8d27a', contact: '#f5b82e', dest: '#4ee0c8', target: '#ff4d4d', cop: '#5b8cff' };
+  const BL = { home: '#4ee0c8', spray: '#ff9f43', clinic: '#ff6b81', police: '#5b8cff', food: '#e8d27a', gun: '#ff7a5c', contact: '#f5b82e', dest: '#4ee0c8', target: '#ff4d4d', cop: '#5b8cff' };
 
   function star(n, rin) { const p = []; for (let k = 0; k < n * 2; k++) { const a = k * Math.PI / n - Math.PI / 2, r = k % 2 ? rin : 1; p.push((50 + Math.cos(a) * r * 50).toFixed(1) + '% ' + (50 + Math.sin(a) * r * 50).toFixed(1) + '%'); } return 'polygon(' + p.join(',') + ')'; }
 
@@ -85,7 +85,7 @@
     if (cashT > 0) { cashT -= dt; if (cashT <= 0) el.cashd.style.opacity = 0; }
     if (flashT > 0) { flashT -= dt; if (flashT <= 0) { el.flash.style.transition = 'opacity .5s'; el.flash.style.opacity = 0; } }
     if (subT > 0) { subT -= dt; if (subT <= 0) el.sub.textContent = ''; }
-    if (subT <= 0 && subQ.length) { const s = subQ.shift(); el.sub.innerHTML = ''; if (s.who) { const b = document.createElement('b'); b.textContent = s.who + ':'; el.sub.appendChild(b); } el.sub.appendChild(document.createTextNode(s.text)); subT = s.dur; if (s.ar && G.extras && G.extras.speak) G.extras.speak(s.ar, s.who === 'Idir' ? 0.9 : 1.1, 1, true); }
+    if (subT <= 0 && subQ.length) { const s = subQ.shift(); el.sub.innerHTML = ''; if (s.who) { const b = document.createElement('b'); b.textContent = s.who + ':'; el.sub.appendChild(b); } el.sub.appendChild(document.createTextNode(s.text)); subT = s.dur; if (s.ar && G.extras && G.extras.speak) G.extras.speak(s.ar, s.who === 'Sfayga' ? 0.9 : 1.1, 1, true); }
     if (shownCash !== pl.cash) { const d = pl.cash - shownCash, stp = Math.abs(d) < 3 || shownCash < 0 ? d : Math.sign(d) * Math.ceil(Math.abs(d) * 0.2); shownCash += stp; if (shownCash < 0) shownCash = pl.cash; el.cash.firstChild.textContent = shownCash.toLocaleString('en'); }
     const h = Math.floor(game.hour), m = Math.floor((game.hour % 1) * 60); el.clock.textContent = 'Day ' + game.day + ' · ' + (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
     el.hp.style.width = Math.max(0, pl.hp) + '%';

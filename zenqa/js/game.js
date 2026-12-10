@@ -98,7 +98,7 @@
       I.touch.btn.punchHit = false; pl.punchT = 0.34;
       const hx = pl.x + Math.sin(pl.th) * 0.9, hz = pl.z + Math.cos(pl.th) * 0.9;
       let hit = null, bd = 1.25;
-      for (const p of P.list) { if (p === pl || p.state === 'dead' || p.state === 'down' || p.veh) continue; const d = G.dist(p.x, p.z, hx, hz); if (d < bd) { bd = d; hit = p; } }
+      for (const p of P.list) { if (p === pl || p.state === 'dead' || p.state === 'down' || p.veh || (p.look && p.look.fem)) continue; const d = G.dist(p.x, p.z, hx, hz); if (d < bd) { bd = d; hit = p; } }
       if (hit) {
         if (G.audio) G.audio.thud(hit.x, hit.z);
         hit.hp -= 12; hit.stun = 0.7;
@@ -367,6 +367,7 @@
     if (G.missions && G.missions.onImpact) G.missions.onImpact(v, imp, other);
   };
   G.onPedHurt = function (p, dmg, by) {
+    if (p.thug) return;
     if (by === pl || (by && by.driver === 'player')) { POL.crime(p.kind === 'cop' ? 30 : p.state === 'dead' ? 20 : 9, p.x, p.z); P.scare(p.x, p.z, 18, true); }
   };
   G.onExplosion = function (v) {
@@ -388,14 +389,14 @@
   game.loadData = function () { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } };
   game.apply = function (s) {
     if (!s) return;
-    pl.cash = s.cash | 0; pl.am = s.am || { 1: s.ammo === undefined ? 24 : s.ammo, 2: 0, 3: 0, 4: 0 }; pl.guns = s.guns || { 0: true, 1: true }; game.hour = s.hour || 8.5; game.day = s.day || 1; game.flags = s.flags || {}; Object.assign(game.stats, s.stats || {});
+    pl.cash = s.cash | 0; pl.am = Object.assign({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }, s.am || { 1: s.ammo === undefined ? 24 : s.ammo }); pl.guns = s.guns || { 0: true, 1: true }; game.hour = s.hour || 8.5; game.day = s.day || 1; game.flags = s.flags || {}; Object.assign(game.stats, s.stats || {});
     if (G.missions) G.missions.done = s.done || [];
   };
 
   // ---------------------------------------------------------------- start / loop
   game.start = function (cont) {
     const s = cont ? (game.pending || game.loadData()) : null;
-    game.flags = {}; pl.cash = 250; pl.am = { 1: 24, 2: 0, 3: 0, 4: 0 }; pl.guns = { 0: true, 1: true }; game.hour = 8.5;
+    game.flags = {}; pl.cash = 250; pl.am = { 1: 24, 2: 0, 3: 0, 4: 0, 5: 0 }; pl.guns = { 0: true, 1: true }; game.hour = 8.5;
     if (s) game.apply(s); else if (G.missions) G.missions.done = [];
     for (const p of PK.list.slice()) PK.remove(p);
     for (const m of MK.list.slice()) MK.remove(m);

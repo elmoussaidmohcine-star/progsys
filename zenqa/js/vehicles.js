@@ -329,7 +329,7 @@
     v.wrot += v.vf / d.wr * dt;
     for (let k = 0; k < d.wheels.length; k++) {
       const w = d.wheels[k];
-      e1.set(v.wrot, w[2] ? v.steer : 0, d.key === 'moped' ? v.roll : 0, 'YXZ'); q1.setFromEuler(e1);
+      e1.set(v.wrot, w[2] ? v.steer * (d.key === 'moped' ? 0.6 : 1) : 0, d.key === 'moped' ? v.roll : 0, 'ZYX'); q1.setFromEuler(e1);
       if (d.key === 'moped') v1.set(w[0] - Math.sin(v.roll) * d.wr, Math.cos(v.roll) * d.wr, w[1]); else v1.set(w[0], d.wr, w[1]); s1.set(d.ww, d.wr, d.wr);
       m4.compose(v1, q1, s1); m5.multiplyMatrices(v.group.matrix, m4);
       V.wheelMesh.setMatrixAt(v.wheels[k], m5);
