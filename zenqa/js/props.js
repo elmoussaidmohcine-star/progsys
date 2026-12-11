@@ -3,6 +3,19 @@
 (function (G) {
   const hex = G.hex, mul = G.mul, hash = G.hash, N = G.N;
 
+  // append a sculpted animal (js/animals.js) to a geometry builder
+  const ANIM = {};
+  function animal(g, name, dx, dz, k) {
+    const src = window.G_ANIMALS && window.G_ANIMALS[name]; if (!src) return false;
+    let a = ANIM[name];
+    if (!a) { const bin = atob(src), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); const dv = new DataView(buf.buffer), nv = dv.getUint32(0, true), ni = dv.getUint32(4, true); let o = 8;
+      a = ANIM[name] = { nv, pos: new Float32Array(buf.buffer.slice(o, o + nv * 12)), nor: new Int8Array(buf.buffer, o + nv * 12, nv * 3), col: new Uint8Array(buf.buffer, o + nv * 15, nv * 3), idx: new Uint16Array(buf.buffer.slice(o + nv * 18, o + nv * 18 + ni * 2)) }; }
+    const base = g.n; k = k || 1;
+    for (let i = 0; i < a.nv; i++) { g.pos.push(a.pos[i * 3] * k + dx, a.pos[i * 3 + 1] * k, a.pos[i * 3 + 2] * k + dz); g.nor.push(a.nor[i * 3] / 127, a.nor[i * 3 + 1] / 127, a.nor[i * 3 + 2] / 127); g.col.push(a.col[i * 3] / 255, a.col[i * 3 + 1] / 255, a.col[i * 3 + 2] / 255); }
+    for (let i = 0; i < a.idx.length; i++) g.idx.push(a.idx[i] + base);
+    g.n += a.nv; return true;
+  }
+
   function defs() {
     const D = {};
     const mk = (name, r, brk, slow, build, o) => { const g = new G.GB(false); build(g); D[name] = Object.assign({ geo: g.build(), r, brk, slow, solid: true }, o || {}); };
@@ -57,18 +70,46 @@
     mk('barrier', 1.0, 2, 0.93, g => { for (let k = 0; k < 4; k++) g.box(-1 + k * 0.5, 0.6, -0.04, -0.5 + k * 0.5, 0.95, 0.04, k % 2 ? hex(0xf2ede4) : hex(0xc1272d), { bottom: true, botShade: 1 }); for (const a of [-0.9, 0.9]) g.cbox(a, 0, 0, 0.08, 0.6, 0.5, metal); });
     mk('tyres', 0.55, 2, 0.94, g => { for (let k = 0; k < 4; k++) g.cyl((k % 2) * 0.06, k * 0.24, 0, 0.42, 0.42, 0.22, 9, [0.12, 0.12, 0.13]); });
     mk('caleche', 1.5, 1e9, 1, g => {
-      const gr = hex(0x1f6a3f), bl = [0.12, 0.12, 0.12], br = hex(0x6b4226);
-      g.box(-0.75, 0.75, -1.5, 0.75, 1.3, 0.6, gr, { bottom: true }); g.box(-0.75, 1.3, -1.5, 0.75, 1.8, -1.2, gr); g.box(-0.7, 1.15, -1.1, 0.7, 1.4, -0.3, hex(0xb8322a));
-      g.box(-0.8, 2.35, -1.6, 0.8, 2.45, 0.2, bl, { bottom: true, botShade: 1 }); for (const a of [-0.75, 0.75]) for (const b of [-1.5, 0.1]) g.cyl(a, 1.3, b, 0.03, 0.03, 1.05, 4, bl, { cap: false });
-      g.box(-0.6, 1.3, 0.6, 0.6, 1.7, 1.0, gr, { bottom: true });
-      for (const a of [-0.85, 0.85]) { g.cylX(a, 0.62, -0.9, 0.62, 0.07, 10, bl, hex(0xd9a02a)); g.cylX(a, 0.45, 0.6, 0.45, 0.07, 10, bl, hex(0xd9a02a)); }
-      for (const a of [-0.5, 0.5]) g.box(a - 0.03, 0.9, 1.0, a + 0.03, 0.96, 3.1, br, { bottom: true });
-      // horse
-      g.box(-0.3, 1.0, 1.9, 0.3, 1.65, 3.5, br, { bottom: true }); g.box(-0.2, 1.4, 3.3, 0.2, 2.2, 3.75, br, { bottom: true }); g.box(-0.16, 1.9, 3.6, 0.16, 2.25, 4.25, br, { bottom: true });
-      for (const a of [-0.22, 0.22]) for (const b of [2.05, 3.3]) g.box(a - 0.08, 0, b - 0.08, a + 0.08, 1.0, b + 0.08, mul(br, 0.85));
-      g.box(-0.05, 1.3, 1.75, 0.05, 1.7, 1.9, [0.1, 0.08, 0.06]);
+      const gr = hex(0x1d5a38), gr2 = hex(0x174a2e), bl = [0.1, 0.1, 0.1], br = hex(0x6b4226), red = hex(0xa8261f), brass = hex(0xd9a02a), hide = [0.13, 0.11, 0.1];
+      // spoked wheel in the YZ plane
+      const wheel = (x, y, z, R) => {
+        const n = 18, w = 0.035, r1 = R - 0.07;
+        for (let k = 0; k < n; k++) {
+          const a = k / n * 6.2832, b = (k + 1) / n * 6.2832, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+          g.quad([x - w, y + sa * R, z + ca * R], [x + w, y + sa * R, z + ca * R], [x + w, y + sb * R, z + cb * R], [x - w, y + sb * R, z + cb * R], bl);
+          g.quad([x - w, y + sa * r1, z + ca * r1], [x + w, y + sa * r1, z + ca * r1], [x + w, y + sb * r1, z + cb * r1], [x - w, y + sb * r1, z + cb * r1], red);
+          for (const sd of [-w, w]) g.quad([x + sd, y + sa * r1, z + ca * r1], [x + sd, y + sa * R, z + ca * R], [x + sd, y + sb * R, z + cb * R], [x + sd, y + sb * r1, z + cb * r1], bl);
+        }
+        for (let k = 0; k < 10; k++) { const a = k / 10 * 6.2832, ca = Math.cos(a), sa = Math.sin(a), t = 0.022; g.quad([x, y - ca * t, z + sa * t], [x, y + ca * t, z - sa * t], [x, y + sa * r1 + ca * t, z + ca * r1 - sa * t], [x, y + sa * r1 - ca * t, z + ca * r1 + sa * t], red); }
+        g.cylX(x, y, z, 0.09, 0.07, 8, brass, brass);
+      };
+      // tub, seats, driver's box
+      g.box(-0.72, 0.78, -1.45, 0.72, 0.9, 0.75, gr2, { bottom: true }); g.box(-0.72, 0.9, -1.45, 0.72, 1.28, -1.36, gr); 
+      for (const a of [-0.72, 0.66]) g.box(a, 0.9, -1.45, a + 0.06, 1.22, 0.2, gr);
+      g.box(-0.73, 1.2, -1.46, 0.73, 1.26, 0.2, red, { bottom: true });
+      g.box(-0.64, 0.9, -1.34, 0.64, 1.14, -0.72, hide); g.box(-0.64, 1.14, -1.36, 0.64, 1.62, -1.2, hide);          // rear seat
+      g.box(-0.64, 0.9, -0.2, 0.64, 1.08, 0.18, hide);                                                              // facing seat
+      g.box(-0.6, 0.9, 0.3, 0.6, 1.5, 0.75, gr, { bottom: true }); g.box(-0.56, 1.5, 0.32, 0.56, 1.6, 0.74, hide);  // driver's box
+      g.box(-0.6, 1.6, 0.3, 0.6, 1.95, 0.36, gr);
+      g.box(-0.55, 0.62, 0.75, 0.55, 0.68, 1.15, gr2, { bottom: true });                                              // footboard
+      // canopy on four posts with a scalloped valance
+      g.box(-0.82, 2.38, -1.58, 0.82, 2.44, 0.5, bl, { bottom: true, botShade: 1 }); g.box(-0.84, 2.26, -1.6, 0.84, 2.38, -1.56, red); g.box(-0.84, 2.26, 0.48, 0.84, 2.38, 0.52, red);
+      for (const a of [-0.84, 0.8]) g.box(a, 2.26, -1.6, a + 0.04, 2.38, 0.52, red);
+      for (const a of [-0.76, 0.76]) for (const b of [-1.5, 0.42]) g.cyl(a, 1.26, b, 0.022, 0.022, 1.12, 5, brass, { cap: false });
+      for (const a of [-0.78, 0.78]) { g.cyl(a, 1.55, 0.52, 0.02, 0.02, 0.2, 5, bl, { cap: false }); g.cbox(a, 1.75, 0.52, 0.1, 0.16, 0.1, [1, 0.86, 0.5]); g.pyramid(a - 0.07, 1.91, 0.45, a + 0.07, 0.59, 0.08, brass); }
+      // axles, springs, wheels (large rear, small front)
+      g.box(-0.86, 0.6, -0.93, 0.86, 0.66, -0.87, bl, { bottom: true }); g.box(-0.82, 0.42, 0.57, 0.82, 0.48, 0.63, bl, { bottom: true });
+      for (const a of [-0.6, 0.6]) { g.box(a - 0.03, 0.62, -1.3, a + 0.03, 0.8, -0.5, bl, { bottom: true }); g.box(a - 0.03, 0.46, 0.4, a + 0.03, 0.8, 0.8, bl, { bottom: true }); }
+      for (const a of [-0.9, 0.9]) { wheel(a, 0.63, -0.9, 0.63); wheel(a * 0.95, 0.45, 0.6, 0.45); }
+      // shafts and traces to the horse
+      for (const a of [-0.46, 0.46]) { g.box(a - 0.025, 0.98, 1.1, a + 0.025, 1.03, 3.45, br, { bottom: true }); g.box(a - 0.025, 0.64, 1.1, a + 0.025, 1.0, 1.15, br); }
+      if (!animal(g, 'horse', 0, 2.85, 1)) {   // fallback when the sculpted mesh is missing
+        g.box(-0.3, 1.0, 1.9, 0.3, 1.65, 3.5, br, { bottom: true }); g.box(-0.2, 1.4, 3.3, 0.2, 2.2, 3.75, br, { bottom: true }); g.box(-0.16, 1.9, 3.6, 0.16, 2.25, 4.25, br, { bottom: true });
+        for (const a of [-0.22, 0.22]) for (const b of [2.05, 3.3]) g.box(a - 0.08, 0, b - 0.08, a + 0.08, 1.0, b + 0.08, mul(br, 0.85));
+      }
     }, { r2: [0, 2.9, 0.8] });
     mk('camel', 1.0, 1e9, 1, g => {
+      if (animal(g, 'camel', 0, 0, 1)) return;
       const c = hex(0xc9a36a), d = mul(c, 0.85);
       g.box(-0.4, 1.4, -1.0, 0.4, 2.1, 1.0, c, { bottom: true }); g.pyramid(-0.35, 2.1, -0.5, 0.35, 0.5, 0.55, c);
       g.box(-0.18, 1.9, 0.9, 0.18, 3.0, 1.3, c, { bottom: true }); g.box(-0.16, 2.8, 1.1, 0.16, 3.15, 1.85, c, { bottom: true });
