@@ -1,11 +1,15 @@
-# EIN7-PROG2 - Programmation système : TDs
+# ZENQA
 
-| Dossier | Sujet |
-|---|---|
-| [td1](td1/) | Read/write |
-| [td2](td2/) | Read/write (suite) : `fstat`, `open`, FIFO, `dup`, `ls` |
-| [td3](td3/) | Bufferisation - Fork |
-| [td4](td4/) | Fork et tubes non nommés |
+Jeu original en monde ouvert (conduite et à pied) situé à Marrakech, jouable dans le navigateur.
+Histoire : « SFEYGUA — Les nuits de Marrakech », 15 missions.
 
-Chaque dossier contient les sources, un `Makefile` (`make`, `make clean`) et un
-fichier `REPONSES.md` avec les réponses aux questions.
+Le jeu est dans le dossier [`zenqa/`](zenqa/).
+
+## Lancer le jeu
+
+```bash
+cd zenqa
+python3 -m http.server 8000
+```
+
+Puis ouvrir http://localhost:8000 dans un navigateur.
