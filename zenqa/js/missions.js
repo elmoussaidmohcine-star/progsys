@@ -79,7 +79,7 @@
   const wake = () => { for (const t of S.thugs) t.passive = false; };
   const ring = (c, n, r0, r1, o) => { for (let k = 0; k < n; k++) { const a = k / n * 6.283 + 0.4, r = r0 + (k % 3) / 2 * (r1 - r0); const t = thug(c.x + Math.sin(a) * r, c.z + Math.cos(a) * r, 9 + k * 2); if (t) Object.assign(t, o || {}); } };
   const derb = () => M.poi.zineb, away = (c, d) => G.dist(pl().x, pl().z, c.x, c.z) > d;
-  const ZH = 'Mi Zahra', BR = 'Haj Brahim', TZ = 'Commissaire Tazi', LH = 'Ba Lahcen', ME = 'Sfeygua';
+  const ZH = 'Mi Zahra', BR = 'Haj Kaddour', TZ = 'Commissaire Tazi', LH = 'Ba Lahcen', ME = 'Sfeygua';
 
   const JOBS = [
     { // 1
@@ -149,39 +149,39 @@
     },
     { // 5
       id: 'riad', who: 'zahra', title: 'Ach kan f l-kolia', pay: 600,
-      intro: ['7ellit l-kolia a jedda. Wraq mzowrin — l-mlk dyal d-derb kamel, b smiyt Haj Brahim.|حليت الكولية أ جدة. وراق مزورين، الملك ديال الدرب كامل، بسمية الحاج براهيم', 'Ghadi ndkhol l r-riad dyalou f Hivernage. Khassni nfhem.|غادي ندخل للرياض ديالو فليفرناج. خاصني نفهم'],
-      start() { S.step = 0; S.sus = 0; const h = M.poi.hotel; S.c = { x: h.x, z: h.z }; target(h.x, h.z, 12, 'Brahim’s riad'); hud.objective('Sneak into <b>Haj Brahim’s riad</b> in Hivernage'); },
+      intro: ['7ellit l-kolia a jedda. Wraq mzowrin — l-mlk dyal d-derb kamel, b smiyt Haj Kaddour.|حليت الكولية أ جدة. وراق مزورين، الملك ديال الدرب كامل، بسمية الحاج قدور', 'Ghadi ndkhol l r-riad dyalou f Hivernage. Khassni nfhem.|غادي ندخل للرياض ديالو فليفرناج. خاصني نفهم'],
+      start() { S.step = 0; S.sus = 0; const h = M.poi.hotel; S.c = { x: h.x, z: h.z }; target(h.x, h.z, 12, 'Kaddour’s riad'); hud.objective('Sneak into <b>Haj Kaddour’s riad</b> in Hivernage'); },
       blips() { return thugBlips(); },
       update(dt) {
         const c = S.c;
         if (S.step === 0 && !away(c, 75)) { S.step = 1; clearTarget(); ring(c, 5, 9, 17, { passive: true }); S.book = PK.add(c.x, c.z, 'book', 0, () => { S.step = 2; }); S.book.footOnly = true; target(c.x, c.z, 2, 'Office'); hud.objective('Reach the <b>office</b> on foot — stay out of the guards’ sight, don’t run'); }
         if (S.step === 1 && stealth(dt, 0.45) >= 1 && !S.alarm) { S.alarm = true; wake(); hud.objective('Spotted! Grab what you can in the <b>office</b>'); say(BR, 'Chkoun hada? Chedouh!|شكون هادا؟ شدوه'); }
-        if (S.step === 2) { S.step = 3; wake(); hud.meter(null); clearTarget(); say(ME, 'L-maquette d l-hotel… fo9 d-derb dyalna.|الماكيط د الأوطيل… فوق الدرب ديالنا'); say(ME, 'W had t-teswira… Hamza kaysellem 3la Brahim.|وهاد التصويرة… حمزة كيسلم على براهيم'); hud.objective('<b>Get out</b> of Hivernage'); }
+        if (S.step === 2) { S.step = 3; wake(); hud.meter(null); clearTarget(); say(ME, 'L-maquette d l-hotel… fo9 d-derb dyalna.|الماكيط د الأوطيل… فوق الدرب ديالنا'); say(ME, 'W had t-teswira… Hamza kaysellem 3la Kaddour.|وهاد التصويرة… حمزة كيسلم على قدور'); hud.objective('<b>Get out</b> of Hivernage'); }
         if (S.step === 3 && away(c, 120)) return true;
       },
       end() { if (S.book && !S.book.gone) PK.remove(S.book); }
     },
     { // 6
       id: 'pompier', who: 'zahra', title: 'L-pompier l-qdim', pay: 800,
-      intro: ['Bbak mat hadi khemstach l-3am, f l-3afya d souq z-zrabi. Goulou “accident”.|باك مات هادي خمسطاش لعام، فالعافية د سوق الزرابي. گالو أكسيدون', 'Qelleb 3la Ba Lahcen f l-Menara. Kan pompier dak n-nhar. Rjal Brahim tab3inou.|قلب على با لحسن فالمنارة. كان بومبيي داك النهار. رجال براهيم تابعينو'],
+      intro: ['Bbak mat hadi khemstach l-3am, f l-3afya d souq z-zrabi. Goulou “accident”.|باك مات هادي خمسطاش لعام، فالعافية د سوق الزرابي. گالو أكسيدون', 'Qelleb 3la Ba Lahcen f l-Menara. Kan pompier dak n-nhar. Rjal Kaddour tab3inou.|قلب على با لحسن فالمنارة. كان بومبيي داك النهار. رجال قدور تابعينو'],
       start() { S.step = 0; S.wave = 6; const c = roadNear(derb().x, derb().z, 20, 70, G.MASK.car) || { x: derb().x + 20, z: derb().z, h: 0 }; S.v = mveh('sedan', { x: c.x, z: c.z, th: G.DIR_ANG[c.h || 0] }); vehBlip(S.v); hud.objective('Take the <b>car</b>'); },
       blips() { return gangBlips(); },
       update(dt) {
         if (lost(S.v)) return 'The car is wrecked';
         const p = M.poi.pavilion, r = M.poi.riad;
         if (S.step === 0 && inVeh(S.v)) { S.step = 1; S.dyn = []; target(p.x, p.z, 6, LH); hud.objective('Find <b>Ba Lahcen</b> at the Menara'); }
-        else if (S.step === 1 && atTarget() && stopped() && inVeh(S.v)) { S.step = 2; target(r.x, r.z, 5, 'Home'); hud.objective('Drive him <b>home</b> to the medina — Brahim’s men are coming'); say(LH, 'Dik l-3afya kan 3endha moulaha a wldi. Houwa houwa dyal l-youm.|ديك العافية كان عندها مولاها أ ولدي. هو هو ديال اليوم'); }
+        else if (S.step === 1 && atTarget() && stopped() && inVeh(S.v)) { S.step = 2; target(r.x, r.z, 5, 'Home'); hud.objective('Drive him <b>home</b> to the medina — Kaddour’s men are coming'); say(LH, 'Dik l-3afya kan 3endha moulaha a wldi. Houwa houwa dyal l-youm.|ديك العافية كان عندها مولاها أ ولدي. هو هو ديال اليوم'); }
         else if (S.step === 2) { hunters(dt, 2, 11); hud.meter('Car', S.v.hp / S.v.def.hp, 'var(--clay)'); if (!inVeh(S.v)) hud.objective('Get back in the <b>car</b>'); else if (atTarget() && stopped()) return true; }
       },
       end() { calmGang(); }
     },
     { // 7
       id: 'boite', who: 'lahcen', title: 'S-sendouq d l-hdid', pay: 800,
-      intro: ['Khebbit t-tsawer d l-3afya f dari l-qdima f n-Nkhil. F wahed s-sendouq d l-hdid.|خبيت التصاور د العافية فداري القديمة فالنخيل. فواحد الصندوق د الحديد', 'Zreb! Rjal Brahim 3erfou — ghadi ywslou qbel mnnek.|زرب! رجال براهيم عرفو، غادي يوصلو قبل منك'],
-      start() { S.step = 0; S.wave = 3; const k = M.poi.karim; S.c = { x: k.x + 5, z: k.z + 5 }; S.time = 45 + G.dist(pl().x, pl().z, k.x, k.z) / 8.5; S.box = PK.add(S.c.x, S.c.z, 'box', 0, () => { S.step = 1; }); target(S.c.x, S.c.z, 3, 'Old house'); hud.objective('Reach the <b>old house</b> in the Palmeraie before Brahim’s men'); },
+      intro: ['Khebbit t-tsawer d l-3afya f dari l-qdima f n-Nkhil. F wahed s-sendouq d l-hdid.|خبيت التصاور د العافية فداري القديمة فالنخيل. فواحد الصندوق د الحديد', 'Zreb! Rjal Kaddour 3erfou — ghadi ywslou qbel mnnek.|زرب! رجال قدور عرفو، غادي يوصلو قبل منك'],
+      start() { S.step = 0; S.wave = 3; const k = M.poi.karim; S.c = { x: k.x + 5, z: k.z + 5 }; S.time = 45 + G.dist(pl().x, pl().z, k.x, k.z) / 8.5; S.box = PK.add(S.c.x, S.c.z, 'box', 0, () => { S.step = 1; }); target(S.c.x, S.c.z, 3, 'Old house'); hud.objective('Reach the <b>old house</b> in the Palmeraie before Kaddour’s men'); },
       blips() { return gangBlips(); },
       update(dt) {
-        if (S.step === 1) { S.step = 2; S.time = null; hud.timer(null); target(derb().x, derb().z + 3, 4, ZH); hud.objective('You have the photos — bring them to <b>Mi Zahra</b>'); say(ME, 'T-tsawer… l-bidounat d l-essence, w tomobil Brahim.|التصاور… البيدونات د ليسانس، وطوموبيل براهيم'); }
+        if (S.step === 1) { S.step = 2; S.time = null; hud.timer(null); target(derb().x, derb().z + 3, 4, ZH); hud.objective('You have the photos — bring them to <b>Mi Zahra</b>'); say(ME, 'T-tsawer… l-bidounat d l-essence, w tomobil Kaddour.|التصاور… البيدونات د ليسانس، وطوموبيل قدور'); }
         if (S.step === 2) { hunters(dt, 2, 9); if (atTarget()) return true; }
       },
       end() { if (S.box && !S.box.gone) PK.remove(S.box); calmGang(); }
@@ -192,7 +192,7 @@
       start() { S.step = 0; const c = M.poi.police; target(c.x, c.z + 8, 5, 'Commissariat'); hud.objective('Go to the <b>commissariat</b>'); },
       update(dt) {
         const c = M.poi.police;
-        if (S.step === 0 && atTarget()) { S.step = 1; S.w = 4; clearTarget(); say(TZ, 'Sfeygua. Nta mchdoud b s-serqa. Haj Brahim kaysellem 3lik.|سفيگة. نتا مشدود بالسرقة. الحاج براهيم كيسلم عليك'); hud.objective('Wait for <b>Salma’s signal</b>…'); }
+        if (S.step === 0 && atTarget()) { S.step = 1; S.w = 4; clearTarget(); say(TZ, 'Sfeygua. Nta mchdoud b s-serqa. Haj Kaddour kaysellem 3lik.|سفيگة. نتا مشدود بالسرقة. الحاج قدور كيسلم عليك'); hud.objective('Wait for <b>Salma’s signal</b>…'); }
         if (S.step === 1) { S.w -= dt; if (S.w <= 0) { S.step = 2; V.boom = { x: c.x + 25, z: c.z + 25, y: 1.5, t: 0.5 }; if (G.audio) G.audio.boom(c.x + 25, c.z + 25); G.cam.shake = 0.8; const r = roadNear(pl().x, pl().z, 8, 40, G.MASK.car) || { x: pl().x + 6, z: pl().z, h: 0 }; S.v = mveh('police4', { x: r.x, z: r.z, th: G.DIR_ANG[r.h || 0] }); vehBlip(S.v); hud.objective('Now! Steal the <b>police van</b>'); } }
         if (S.step === 2) { if (lost(S.v)) return 'The van is wrecked'; if (inVeh(S.v)) { S.step = 3; S.dyn = []; POL.setHeat(3); hud.objective('<b>Lose them</b> in the alleys of the medina'); } }
         if (S.step === 3 && POL.heat === 0) { S.step = 4; target(M.poi.riad.x, M.poi.riad.z, 5, 'Home'); hud.objective('Lie low at <b>home</b>'); }
@@ -215,13 +215,13 @@
           const d = G.dist(r.x, r.z, pl().x, pl().z); if (d > 120) return 'Hamza got away';
           if (r.state !== 'down') { r.state = 'flee'; r.t = 99; r.fx = pl().x; r.fz = pl().z; r.fleeSp = Math.max(4.4, 5.8 - S.t * 0.025); }
           if (d < 1.8 && !pl().veh) { r.npc = true; r.state = 'idle'; r.t = 999; r.handsUp = true; r.face = pl(); S.dyn = [];
-            say('Hamza', 'Brahim chad liya d-dyoun, w kayhedded mmi. Be3t darek bach nsellek dari.|براهيم شاد ليا الديون، وكيهدد مي. بعت دارك باش نسلك داري'); say('Hamza', 'Drebni ila bghiti. Hak — USB, fiha l-hsabat dyalou kamlin.|ضربني إلا بغيتي. هاك، يو إس بي، فيها الحسابات ديالو كاملين'); say(ME, 'Lla. 3awenni nrejje3ha.|لا. عاوني نرجعها'); return true; }
+            say('Hamza', 'Kaddour chad liya d-dyoun, w kayhedded mmi. Be3t darek bach nsellek dari.|قدور شاد ليا الديون، وكيهدد مي. بعت دارك باش نسلك داري'); say('Hamza', 'Drebni ila bghiti. Hak — USB, fiha l-hsabat dyalou kamlin.|ضربني إلا بغيتي. هاك، يو إس بي، فيها الحسابات ديالو كاملين'); say(ME, 'Lla. 3awenni nrejje3ha.|لا. عاوني نرجعها'); return true; }
         }
       }
     },
     { // 10
       id: 'feu', who: 'hamza', title: 'L-3afya, 3awd tani', pay: 600,
-      intro: ['Sfeygua! D-derb kaytehreq! Brahim darha — b7al hadi khemstach l-3am!|سفيگة! الدرب كيتحرق! براهيم دارها، بحال هادي خمسطاش لعام', 'Jri! J-jiran mazal ldakhel… w Mi Zahra!|جري! الجيران مازال لداخل… ومي زهرة'],
+      intro: ['Sfeygua! D-derb kaytehreq! Kaddour darha — b7al hadi khemstach l-3am!|سفيگة! الدرب كيتحرق! قدور دارها، بحال هادي خمسطاش لعام', 'Jri! J-jiran mazal ldakhel… w Mi Zahra!|جري! الجيران مازال لداخل… ومي زهرة'],
       start() { S.step = 0; game.hour = 23; const z = derb(); S.people = cellsNear(z, 22, 70, 5, 13).map(c => ({ x: c.x, z: c.z, p: null })); for (const n of S.people) n.p = npc(n.x, n.z, null, { handsUp: true }); S.time = 60 + G.dist(pl().x, pl().z, z.x, z.z) / 7 + 75; hud.objective('The derb is burning — get the <b>5 neighbours</b> out'); },
       blips() { return S.people.filter(n => !n.saved).map(n => ({ x: n.x, z: n.z, kind: 'dest', big: true })); },
       update() {
@@ -232,7 +232,7 @@
     },
     { // 11
       id: 'cendres', who: 'zahra', title: 'R-rmad', pay: 300,
-      intro: ['J-jiran khayfin. Brahim 3ta l koull wahed chwiya d l-flous bach ysniw.|الجيران خايفين. براهيم عطى لكل واحد شوية د الفلوس باش يسنيو', 'Sir hder m3ahoum a Sfeygua. Ila snaw, d-derb mcha.|سير هدر معاهم أ سفيگة. إلا سناو، الدرب مشى'],
+      intro: ['J-jiran khayfin. Kaddour 3ta l koull wahed chwiya d l-flous bach ysniw.|الجيران خايفين. قدور عطى لكل واحد شوية د الفلوس باش يسنيو', 'Sir hder m3ahoum a Sfeygua. Ila snaw, d-derb mcha.|سير هدر معاهم أ سفيگة. إلا سناو، الدرب مشى'],
       start() { S.step = 0; S.n = 0; game.hour = 9; S.people = cellsNear(derb(), 18, 65, 4, 13); for (const n of S.people) npc(n.x + 1.2, n.z); const n = S.people[0]; target(n.x, n.z, 2, 'Neighbour'); hud.objective('Talk to the <b>4 neighbours</b> — convince them not to sign'); },
       update() {
         const L = [['L-jar', 'Dari tehrqet a Sfeygua. B ach ghadi nbqa?|داري تحرقت أ سفيگة. باش غادي نبقى؟'], ['L-jara', 'Bbak kan ygoul: d-derb ma kaytba3ch. Ana m3ak.|باك كان يگول: الدرب ما كيتباعش. أنا معاك'], ['L-jar', 'Ila bqiti nta, nbqa ana. Ma nsnich.|إلا بقيتي نتا، نبقى أنا. ما نسنيش'], ['L-jara', 'Goul l Mi Zahra: ghadi nbniw l-hanout kamlin.|گول لمي زهرة: غادي نبنيو الحانوت كاملين']];
@@ -242,8 +242,8 @@
     },
     { // 12
       id: 'serveur', who: 'salma', title: 'Serveur d lila', pay: 1000,
-      intro: ['Brahim dayer hefla f l-villa dyalou f n-Nkhil. Dkhkheltek serveur.|براهيم داير حفلة فالفيلا ديالو فالنخيل. دخلتك سيرڤور', 'D-dftar dyalou f l-bureau — fih l-khlas dyal Tazi. Koppih. W ma tjrich!|الدفتر ديالو فالبيرو، فيه الخلاص ديال التازي. كوبيه. وما تجريش'],
-      start() { S.step = 0; S.sus = 0; S.copy = 6; game.hour = 21.5; const k = M.poi.karim; S.c = { x: k.x + 6, z: k.z + 6 }; target(S.c.x, S.c.z, 14, 'Villa'); hud.objective('Go to <b>Brahim’s villa</b> in the Palmeraie'); },
+      intro: ['Kaddour dayer hefla f l-villa dyalou f n-Nkhil. Dkhkheltek serveur.|قدور داير حفلة فالفيلا ديالو فالنخيل. دخلتك سيرڤور', 'D-dftar dyalou f l-bureau — fih l-khlas dyal Tazi. Koppih. W ma tjrich!|الدفتر ديالو فالبيرو، فيه الخلاص ديال التازي. كوبيه. وما تجريش'],
+      start() { S.step = 0; S.sus = 0; S.copy = 6; game.hour = 21.5; const k = M.poi.karim; S.c = { x: k.x + 6, z: k.z + 6 }; target(S.c.x, S.c.z, 14, 'Villa'); hud.objective('Go to <b>Kaddour’s villa</b> in the Palmeraie'); },
       blips() { return thugBlips(); },
       update(dt) {
         const c = S.c;
@@ -255,7 +255,7 @@
     },
     { // 13
       id: 'chantier', who: 'salma', title: 'L-chantier', pay: 1500,
-      intro: ['Brahim 3ref belli Hamza 3tak l-USB. Khtfouh — rah f l-chantier d l-hotel.|براهيم عرف بلي حمزة عطاك اليو إس بي. خطفوه، راه فالشانطي د الأوطيل', 'Hak hadi w l-qertas. Jibou a Sfeygua.|هاك هادي والقرطاس. جيبو أ سفيگة'],
+      intro: ['Kaddour 3ref belli Hamza 3tak l-USB. Khtfouh — rah f l-chantier d l-hotel.|قدور عرف بلي حمزة عطاك اليو إس بي. خطفوه، راه فالشانطي د الأوطيل', 'Hak hadi w l-qertas. Jibou a Sfeygua.|هاك هادي والقرطاس. جيبو أ سفيگة'],
       start() { S.step = 0; give(2, 180); pl().am[1] += 36; const d = M.poi.lockupDoor || M.poi.lockup; S.c = { x: d.x, z: d.z }; target(S.c.x, S.c.z, 12, 'Construction site'); hud.objective('Go to the <b>hotel construction site</b>'); },
       blips() { return thugBlips(); },
       update() {
@@ -278,16 +278,16 @@
     },
     { // 15
       id: 'aube', who: 'zahra', title: 'Sfenj f l-fjer', pay: 3000,
-      intro: ['L-jarida khrjat. Brahim hareb l l-matar a wldi.|الجريدة خرجات. براهيم هارب للمطار أ ولدي', 'Sir. Walakin ma tkounch b7alou.|سير. ولكن ما تكونش بحالو'],
-      start() { S.step = 0; game.hour = 5.3; const h = M.poi.hotel; target(h.x, h.z, 30, 'Brahim'); hud.objective('Brahim is leaving his riad — <b>catch him</b> in Hivernage'); },
+      intro: ['L-jarida khrjat. Kaddour hareb l l-matar a wldi.|الجريدة خرجات. قدور هارب للمطار أ ولدي', 'Sir. Walakin ma tkounch b7alou.|سير. ولكن ما تكونش بحالو'],
+      start() { S.step = 0; game.hour = 5.3; const h = M.poi.hotel; target(h.x, h.z, 30, 'Kaddour'); hud.objective('Kaddour is leaving his riad — <b>catch him</b> in Hivernage'); },
       update() {
         const h = M.poi.hotel;
         if (S.step === 0 && !away(h, 170)) {
           const c = roadNear(h.x, h.z, 20, 90) || roadNear(pl().x, pl().z, 40, 150); S.boss = c ? TR.spawnAt('gang', c.i, c.j, c.h, 'fleeing', { keep: true, mission: true, paint: G.hex(0x5a0f14) }) : null;
           if (!S.boss) return true;
-          S.step = 1; clearTarget(); S.boss.noExplode = true; S.boss.keepAlive = true; S.boss.hp = 260; S.boss.ai.fleeK = 1.1; S.vehs.push(S.boss); vehBlip(S.boss); S.dyn[0].kind = 'target'; hud.objective('<b>Stop Brahim’s 4×4</b> before the airport road');
+          S.step = 1; clearTarget(); S.boss.noExplode = true; S.boss.keepAlive = true; S.boss.hp = 260; S.boss.ai.fleeK = 1.1; S.vehs.push(S.boss); vehBlip(S.boss); S.dyn[0].kind = 'target'; hud.objective('<b>Stop Kaddour’s 4×4</b> before the airport road');
         }
-        if (S.step === 1) { if (S.boss.gone || G.dist(S.boss.x, S.boss.z, pl().x, pl().z) > 750) return 'Brahim reached the airport'; hud.meter('Brahim', Math.max(0, S.boss.hp / 260), 'var(--clay)'); if (S.boss.disabled || S.boss.hp <= 0 || S.boss.wreck) { S.step = 2; hud.meter(null); S.dyn = []; S.boss.ai = null; target(S.boss.x + 2.5, S.boss.z, 2.5, 'Brahim'); hud.objective('Walk up to <b>Brahim</b>'); } }
+        if (S.step === 1) { if (S.boss.gone || G.dist(S.boss.x, S.boss.z, pl().x, pl().z) > 750) return 'Kaddour reached the airport'; hud.meter('Kaddour', Math.max(0, S.boss.hp / 260), 'var(--clay)'); if (S.boss.disabled || S.boss.hp <= 0 || S.boss.wreck) { S.step = 2; hud.meter(null); S.dyn = []; S.boss.ai = null; target(S.boss.x + 2.5, S.boss.z, 2.5, 'Kaddour'); hud.objective('Walk up to <b>Kaddour</b>'); } }
         if (S.step === 2 && !pl().veh && G.dist(pl().x, pl().z, S.boss.x, S.boss.z) < 5) { say(BR, 'Tiri! Yallah, tiri a wld s-sfenji!|تيري! يالله، تيري أ ولد السفناجي'); say(ME, 'Lla. Bba ma kanch b7alek. W ana tani.|لا. با ما كانش بحالك. وأنا تاني'); if (G.audio) G.audio.sting(2); return true; }
       }
     }

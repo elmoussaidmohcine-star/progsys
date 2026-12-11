@@ -135,7 +135,7 @@ Un promoteur veut raser son quartier pour construire un hôtel de luxe.
 En se battant pour sa maison, il découvre la vérité sur la mort de son père.
 
 **Personnages.** Sfeygua (le héros), Mi Zahra (sa grand-mère), Hamza (ami d'enfance, endetté),
-Salma (mécanicienne à Guéliz), Haj Brahim (le promoteur), le commissaire Tazi (policier corrompu), Ba Lahcen (vieux pompier).
+Salma (mécanicienne à Guéliz), Haj Kaddour (le promoteur), le commissaire Tazi (policier corrompu), Ba Lahcen (vieux pompier).
 
 **Où trouver les contacts.**
 
@@ -155,19 +155,19 @@ Salma (mécanicienne à Guéliz), Haj Brahim (le promoteur), le commissaire Tazi
 | 2 | L-motor d Salma | course contre le chrono dans Guéliz ; Salma devient une alliée |
 | 3 | L-kolia | livrer le colis de Hamza ; Tazi vous arrête, il faut semer la police et cacher le colis |
 | 4 | Lila f Jam3 l-Fna | défendre l'étal de Mi Zahra contre deux vagues de casseurs |
-| 5 | Ach kan f l-kolia | s'infiltrer dans le riad de Brahim (Hivernage) sans se faire repérer |
+| 5 | Ach kan f l-kolia | s'infiltrer dans le riad de Kaddour (Hivernage) sans se faire repérer |
 | **Acte II** | | |
 | 6 | L-pompier l-qdim | aller chercher Ba Lahcen à la Ménara et le ramener sous les attaques |
-| 7 | S-sendouq d l-hdid | récupérer la boîte de photos à la Palmeraie avant les hommes de Brahim |
+| 7 | S-sendouq d l-hdid | récupérer la boîte de photos à la Palmeraie avant les hommes de Kaddour |
 | 8 | L-koumissir | se rendre au commissariat, voler le fourgon de police pendant la diversion, semer les poursuivants |
 | 9 | Hamza | rattraper Hamza à pied ; il avoue et donne la clé USB |
 | 10 | L-3afya, 3awd tani | le derb brûle : sortir 5 voisins, puis retrouver Mi Zahra |
 | **Acte III** | | |
 | 11 | R-rmad | mission calme : convaincre 4 voisins de ne pas signer |
-| 12 | Serveur d lila | copier le registre dans la villa de Brahim (Palmeraie) sans être repéré |
+| 12 | Serveur d lila | copier le registre dans la villa de Kaddour (Palmeraie) sans être repéré |
 | 13 | L-chantier | libérer Hamza sur le chantier (Sidi Ghanem) |
 | 14 | L-3bour | traverser toute la ville en 103, police au maximum, jusqu'à la journaliste |
-| 15 | Sfenj f l-fjer | arrêter le 4×4 de Brahim, s'approcher à pied… et ne pas tirer ; épilogue |
+| 15 | Sfenj f l-fjer | arrêter le 4×4 de Kaddour, s'approcher à pied… et ne pas tirer ; épilogue |
 
 Les dialogues sont en darija (alphabet latin et arabe) ; les objectifs et les menus sont en anglais.
 
@@ -176,7 +176,7 @@ la course de la mission 2 est contre un chrono, pas contre un adversaire visible
 les infiltrations (5 et 12) se font en extérieur avec une jauge de soupçon ;
 la poursuite de Hamza se fait dans les ruelles et non sur les toits ;
 dans la mission 14 Salma n'apparaît pas en voiture ;
-il n'y a pas d'aéroport sur la carte, Brahim fuit depuis l'Hivernage.
+il n'y a pas d'aéroport sur la carte, Kaddour fuit depuis l'Hivernage.
 
 En dehors de l'histoire : courses de taxi (monter dans un taxi), exploration libre, boutiques.
 

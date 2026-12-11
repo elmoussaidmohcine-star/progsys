@@ -42,7 +42,7 @@
   X.build = function (scene) {
     initTalk(); X.buildArms(scene);
     const geo = kioskGeo(), mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    const names = ['HANOUT EL BARAKA', 'HANOUT SI LHOUCINE', 'EPICERIE ATLAS', 'HANOUT EL KHEIR', 'CHEZ BA HASSAN'];
+    const names = ['HANOUT EL BARAKA', 'HANOUT SI ALLAL', 'EPICERIE ATLAS', 'HANOUT EL KHEIR', 'CHEZ BA HASSAN'];
     WANT.forEach((w, k) => {
       const s = findSpot(w[0], w[1]); if (!s) return;
       const grp = new THREE.Group(); grp.position.set(s.x, M.groundY(s.x, s.z), s.z); grp.rotation.y = s.th;
