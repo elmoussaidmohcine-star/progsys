@@ -1,9 +1,9 @@
 // Realistic pedestrians: textured, skinned avatars (Microsoft Rocketbox, MIT licence) drawn as GPU-instanced crowds.
-// Each avatar is one draw call; a float texture carries 10 bone matrices per pedestrian (people.js drives the pose).
+// Each avatar is one draw call; a float texture carries 12 bone matrices per pedestrian (people.js drives the pose).
 (function () {
   'use strict';
-  const G = window.G, PM = G.pedModels = { on: false, defs: G.PEDDEFS || [], NB: 10 };
-  const NB = 10, TW = NB * 3;
+  const G = window.G, PM = G.pedModels = { on: false, defs: G.PEDDEFS || [], NB: 12 };
+  const NB = 12, TW = NB * 3;
   let data, tex, MAX = 0;
   const UP = new THREE.Vector3(0, -1, 0), v1 = new THREE.Vector3(), q1 = new THREE.Quaternion(), e1 = new THREE.Euler();
   const mA = new THREE.Matrix4(), mB = new THREE.Matrix4(), mC = new THREE.Matrix4();
@@ -55,7 +55,12 @@
         g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf, o, n * 3), 3)); o += n * 12;
         g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(buf, o, n * 4), 4, true)); o += n * 4;
         g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(buf, o, n * 2), 2, true)); o += n * 4;
-        g.setAttribute('aBone', new THREE.BufferAttribute(new Uint8Array(buf, o, n * 4), 4, false)); o += n * 4;
+        const bn = new Uint8Array(buf, o, n * 4);
+        if (!d.trad && !d.veil) { // give the feet their own bones (10, 11): everything on the shin below the ankle
+          const pos = new Float32Array(buf, 8, n * 3), ay = d.J.ankle[1];
+          for (let i = 0; i < n; i++) { const b0 = bn[i * 4], y = pos[i * 3 + 1]; if ((b0 === 8 || b0 === 9) && bn[i * 4 + 2] > 127 && y < ay + 0.03) { const t = Math.min(1, (ay + 0.03 - y) / 0.045); bn[i * 4] = b0 + 2; bn[i * 4 + 1] = b0; bn[i * 4 + 2] = Math.round(255 * t * t * (3 - 2 * t)); } }
+        }
+        g.setAttribute('aBone', new THREE.BufferAttribute(bn, 4, false)); o += n * 4;
         g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf, o, ni), 1));
         d.rows = new Float32Array(MAX); d.rowAttr = new THREE.InstancedBufferAttribute(d.rows, 1); d.rowAttr.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aRow', d.rowAttr);
         g.instanceCount = 0;
@@ -102,6 +107,51 @@
     put(slot, 0, root); put(slot, 1, root);
     limb(slot, 2, 4, root, d.limb[0].arm, aa, az, ea); limb(slot, 3, 5, root, d.limb[1].arm, ab, -az, eb);
     limb(slot, 6, 8, root, d.limb[0].leg, la, 0, ka); limb(slot, 7, 9, root, d.limb[1].leg, lb, 0, kb);
+    const o = slot * TW * 4; data.copyWithin(o + 120, o + 96, o + 120);   // feet follow the shins
+  };
+  // analytic arms on top of a motion-capture body (aiming, punching, hands up)
+  PM.arms = function (slot, mi, root, aa, ab, ea, eb, az) { const d = PM.defs[mi]; limb(slot, 2, 4, root, d.limb[0].arm, aa, az, ea); limb(slot, 3, 5, root, d.limb[1].arm, ab, -az, eb); };
+
+  // ---------------------------------------------------------------- motion-capture clips (js/pedclips.js)
+  // frame layout: pelvis xyz (in hip heights), then 13 quaternions: chest, head, upper arm L/R, forearm L/R, thigh L/R, calf L/R, foot L/R, pelvis
+  const FR = 55, CL = PM.clips = {};
+  (function () {
+    const src = window.G_CLIPS || {};
+    for (const k in src) { const c = src[k], bs = atob(c.d), u8 = new Uint8Array(bs.length); for (let i = 0; i < bs.length; i++) u8[i] = bs.charCodeAt(i); CL[k] = { n: c.n, fps: c.fps, speed: c.speed, off: c.off || 0, dur: c.dur, len: c.speed * c.dur, loop: c.speed > 0, f: new Float32Array(u8.buffer) }; }
+  })();
+  const QA = new Float32Array(FR), QB = new Float32Array(FR);
+  function sample(c, frac, out) {
+    frac = frac - Math.floor(frac); const x = frac * c.n, i0 = Math.floor(x) % c.n, i1 = (i0 + 1) % c.n, t = x - Math.floor(x), f = c.f, a = i0 * FR, b = i1 * FR;
+    for (let k = 0; k < 3; k++) out[k] = f[a + k] + (f[b + k] - f[a + k]) * t;
+    for (let q = 3; q < FR; q += 4) { const dot = f[a + q] * f[b + q] + f[a + q + 1] * f[b + q + 1] + f[a + q + 2] * f[b + q + 2] + f[a + q + 3] * f[b + q + 3], s = dot < 0 ? -t : t; for (let k = 0; k < 4; k++) out[q + k] = f[a + q + k] * (1 - t) + f[b + q + k] * s; }
+  }
+  function mix(A, B, w) {
+    for (let k = 0; k < 3; k++) A[k] += (B[k] - A[k]) * w;
+    for (let q = 3; q < FR; q += 4) { const dot = A[q] * B[q] + A[q + 1] * B[q + 1] + A[q + 2] * B[q + 2] + A[q + 3] * B[q + 3], s = dot < 0 ? -w : w; for (let k = 0; k < 4; k++) A[q + k] = A[q + k] * (1 - w) + B[q + k] * s; }
+  }
+  const qT = new THREE.Quaternion(), pv = new THREE.Vector3(), jp = new THREE.Vector3(), j2 = new THREE.Vector3(), j3 = new THREE.Vector3(), P0 = new THREE.Vector3();
+  const quat = (Q, i) => { const o = 3 + i * 4; qT.set(Q[o], Q[o + 1], Q[o + 2], Q[o + 3]).normalize(); return qT; };
+  // bone = T(at) R(q) T(-pivot), then into the pedestrian's root frame
+  function bone(slot, b, root, at, piv) { mB.makeRotationFromQuaternion(qT); pv.set(piv[0], piv[1], piv[2]).applyQuaternion(qT); mB.setPosition(at.x - pv.x, at.y - pv.y, at.z - pv.z); mC.multiplyMatrices(root, mB); put(slot, b, mC); }
+  const rel = (out, base, a, b, sx) => out.set((a[0] - b[0]) * sx, a[1] - b[1], a[2] - b[2]).applyQuaternion(qT).add(base);
+  // write a pose: clip a at phase fa, optionally blended with clip b (weight w), body only when arms === false
+  PM.clip = function (slot, mi, root, a, fa, b, fb, w, arms) {
+    const d = PM.defs[mi], J = d.J, ca = CL[a]; if (!ca) return false;
+    sample(ca, fa, QA); if (b && w > 0.001 && CL[b]) { sample(CL[b], fb, QB); mix(QA, QB, w); }
+    const hy = J.hip[1], pel = [0, hy, J.hip[2]]; P0.set(QA[0] * hy, QA[1] * hy, QA[2] * hy);
+    quat(QA, 0); bone(slot, 0, root, P0, pel);
+    const neck = rel(jp, P0, J.neck, pel, 1); quat(QA, 1); bone(slot, 1, root, neck, J.neck);
+    for (let s = 0; s < 2; s++) {
+      const sx = s ? -1 : 1, m = p => [p[0] * sx, p[1], p[2]];
+      if (arms !== false) {
+        quat(QA, 0); rel(jp, P0, J.sh, pel, sx); quat(QA, 2 + s); bone(slot, 2 + s, root, jp, m(J.sh));
+        rel(j2, jp, J.el, J.sh, sx); quat(QA, 4 + s); bone(slot, 4 + s, root, j2, m(J.el));
+      }
+      quat(QA, 12); rel(jp, P0, J.hip, pel, sx); quat(QA, 6 + s); bone(slot, 6 + s, root, jp, m(J.hip));
+      rel(j2, jp, J.knee, J.hip, sx); quat(QA, 8 + s); bone(slot, 8 + s, root, j2, m(J.knee));
+      rel(j3, j2, J.ankle, J.knee, sx); quat(QA, 10 + s); bone(slot, 10 + s, root, j3, m(J.ankle));
+    }
+    return true;
   };
   PM.zero = function (slot) { if (data) data.fill(0, slot * TW * 4, (slot + 1) * TW * 4); };
   PM.flush = function (list) {

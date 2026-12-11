@@ -213,7 +213,17 @@
     part(lo, slot, jx, jy + 0.015, jz, a2, az * 0.5, w * 0.92, l2 + 0.03, w * 0.98);
     if (hand) { const c2 = Math.cos(az * 0.5); part(hand, slot, jx + l2 * Math.sin(az * 0.5), jy - l2 * c2 * Math.cos(a2), jz - l2 * c2 * Math.sin(a2), a2, az * 0.5, 0.075, 0.13, 0.095, -0.045); }
   }
-  P.gait = sp => 6.283 / (1.45 + 0.2 * sp);   // radians of walk cycle per metre
+  // which motion-capture clips a pedestrian uses, and how they blend with speed
+  const FAM = { m: ['idle', 'walk', 'jog', 'run'], f: ['fidle', 'fwalk', 'fjog', 'run'], hero: ['idle', 'cool', 'jog', 'run'] }, LO = { a: null, b: null, w: 0, len: 1.9 };
+  function loco(p, sp) {
+    const F = p.look.fem ? FAM.f : (p.kind === 'player' || p.thug) ? FAM.hero : FAM.m, C = G.pedModels && G.pedModels.clips;
+    let a = 1, b = 0, w = 0;
+    if (sp < 1.9) a = 1; else if (sp < 2.7) { a = 1; b = 2; w = (sp - 1.9) / 0.8; } else if (sp < 4.3) a = 2; else if (sp < 5.2) { a = 2; b = 3; w = (sp - 4.3) / 0.9; } else a = 3;
+    LO.a = F[a]; LO.b = b ? F[b] : null; LO.w = w; LO.idle = F[0];
+    const ca = C && C[F[a]], cb = b && C && C[F[b]]; LO.len = ca ? (cb ? ca.len + (cb.len - ca.len) * w : ca.len) : 1.45 + 0.2 * sp;
+    return LO;
+  }
+  P.gait = (sp, p) => 6.283 / (p ? loco(p, sp).len : 1.45 + 0.2 * sp);   // radians of walk cycle per metre
   P.pose = function (p) {
     const k = p.slot, L = p.look;
     if (p.hide) { for (const n of PARTS) P.mesh[n].setMatrixAt(k, ZERO); p.pmOn = false; return; }
@@ -240,6 +250,17 @@
     e.set(tilt, p.th, lean, 'YXZ'); q.setFromEuler(e); v.set(p.x, p.y + bob + rootY, p.z); s.set(sc, sc, sc); root.compose(v, q, s);
     if (mi != null) {
       if (!p.pmOn) { p.pmOn = true; for (const n of PARTS) P.mesh[n].setMatrixAt(k, ZERO); }
+      if (gait && !(p.jump > 0) && PM.clips.walk) {
+        // motion capture drives the body; hands-up / aiming / punching keep their own arm poses
+        e.set(0, p.th, 0, 'YXZ'); q.setFromEuler(e); v.set(p.x, p.y, p.z); root.compose(v, q, s);
+        const lo = loco(p, sp), C = PM.clips, fr = p.phase / 6.283, own = p.handsUp || p.aim || p.punchT > 0;
+        const iw = 1 - clamp((sp - 0.12) / 0.5, 0, 1), ic = C[lo.idle];
+        if (iw >= 1) PM.clip(k, mi, root, lo.idle, (G.now + k * 1.7) / ic.dur, null, 0, 0, !own);
+        else if (iw > 0) PM.clip(k, mi, root, lo.a, fr + C[lo.a].off, lo.idle, (G.now + k * 1.7) / ic.dur, iw, !own);
+        else PM.clip(k, mi, root, lo.a, fr + C[lo.a].off, lo.b, lo.b ? fr + C[lo.b].off : 0, lo.w, !own);
+        if (own) PM.arms(k, mi, root, aa, ab, ea, eb, az);
+        return;
+      }
       PM.write(k, mi, root, aa, ab, ea, eb, la, lb, ka, kb, az); return;
     }
     const fw = L.fem ? 0.9 : 1;
@@ -321,7 +342,7 @@
     const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
     if (d > 0.01) { const want = Math.atan2(dx, dz); p.th += G.angDiff(p.th, want) * Math.min(1, (turn || 8) * dt); }
     const sn = Math.sin(p.th), cs = Math.cos(p.th);
-    p.vx = sn * spd; p.vz = cs * spd; p.x += p.vx * dt; p.z += p.vz * dt; p.speed = spd; p.phase += spd * dt * P.gait(spd);
+    p.vx = sn * spd; p.vz = cs * spd; p.x += p.vx * dt; p.z += p.vz * dt; p.speed = spd; p.phase += spd * dt * P.gait(spd, p);
     return d;
   }
   P.update = function (dt) {

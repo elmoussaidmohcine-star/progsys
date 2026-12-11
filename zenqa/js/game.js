@@ -65,11 +65,11 @@
     let dx = fx * I.y + rx * I.x, dz = fz * I.y + rz * I.x; const dl = Math.hypot(dx, dz);
     const sprint = I.any('ShiftLeft', 'ShiftRight') || I.touch.btn.sprint;
     let sp = 0;
-    if (dl > 0.1) { dx /= dl; dz /= dl; sp = (sprint && pl.stam > 0.05 ? 7.4 : 4.3) * Math.min(1, dl); pl.th += G.angDiff(pl.th, Math.atan2(dx, dz)) * Math.min(1, 12 * dt); }
+    if (dl > 0.1) { dx /= dl; dz /= dl; sp = (sprint && pl.stam > 0.05 ? 6.6 : 3.6) * Math.min(1, dl); pl.th += G.angDiff(pl.th, Math.atan2(dx, dz)) * Math.min(1, 12 * dt); }
     if (sprint && dl > 0.1) pl.stam = Math.max(0, pl.stam - dt * 0.09); else pl.stam = Math.min(1, pl.stam + dt * 0.2);
     pl.vx = G.damp(pl.vx, dx * sp, 12, dt); pl.vz = G.damp(pl.vz, dz * sp, 12, dt);
     pl.x += pl.vx * dt; pl.z += pl.vz * dt;
-    pl.speed = Math.hypot(pl.vx, pl.vz); pl.phase += pl.speed * dt * P.gait(pl.speed);
+    pl.speed = Math.hypot(pl.vx, pl.vz); pl.phase += pl.speed * dt * P.gait(pl.speed, pl);
     if (G.col.resolve(pl.x, pl.z, 0.32, OUT, Math.max(0.5, pl.y + 0.4))) { pl.x = OUT.x; pl.z = OUT.z; }
     G.props.near(pl.x, pl.z, 1, p => {
       if (!p.def.solid) return;
