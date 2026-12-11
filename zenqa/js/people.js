@@ -213,22 +213,27 @@
     part(lo, slot, jx, jy + 0.015, jz, a2, az * 0.5, w * 0.92, l2 + 0.03, w * 0.98);
     if (hand) { const c2 = Math.cos(az * 0.5); part(hand, slot, jx + l2 * Math.sin(az * 0.5), jy - l2 * c2 * Math.cos(a2), jz - l2 * c2 * Math.sin(a2), a2, az * 0.5, 0.075, 0.13, 0.095, -0.045); }
   }
+  P.gait = sp => 6.283 / (1.45 + 0.2 * sp);   // radians of walk cycle per metre
   P.pose = function (p) {
     const k = p.slot, L = p.look;
     if (p.hide) { for (const n of PARTS) P.mesh[n].setMatrixAt(k, ZERO); p.pmOn = false; return; }
     const down = p.state === 'down' || p.state === 'dead';
-    const sp = p.speed, run = clamp(sp / 5.5, 0, 1);
-    let amp = clamp(sp / 2.2, 0, 1) * (0.5 + run * 0.4), sw = Math.sin(p.phase) * amp, cw = Math.cos(p.phase);
-    let la = sw, lb = -sw, ka = amp * (1.0 + run * 0.5) * Math.max(0, -cw) + 0.04, kb = amp * (1.0 + run * 0.5) * Math.max(0, cw) + 0.04;
-    let aa = -sw * 0.8, ab = sw * 0.8, ea = -(0.18 + run * 1.1 + amp * 0.15), eb = ea;
-    let tilt = run * 0.16, bob = Math.abs(cw) * 0.05 * amp, rootY = 0, lean = 0, az = 0.07;
-    if (p.sit) { la = lb = -1.35; ka = kb = 1.45; aa = ab = -0.95; ea = eb = -0.5; tilt = 0.12; rootY = p.sitY || 0; lean = p.lean || 0; bob = 0; az = 0.14; }
+    // gait: stride length grows with speed, the swinging leg folds at the knee, arms counter-swing
+    const sp = p.speed, run = clamp((sp - 2.2) / 4.4, 0, 1), mv = clamp(sp / 0.9, 0, 1);
+    const amp = mv * (0.4 + 0.07 * Math.min(sp, 2.2) + run * 0.36), sw = Math.sin(p.phase), cw = Math.cos(p.phase), fwd = run * 0.24 * mv;
+    const kS = mv * (0.8 + run * 1.05), kF = mv * (0.1 + run * 0.2), c2 = Math.cos(p.phase + 0.4);
+    let la = sw * amp - fwd, lb = -sw * amp - fwd, ka = kS * Math.pow(Math.max(0, -c2), 0.8) + kF + 0.04, kb = kS * Math.pow(Math.max(0, c2), 0.8) + kF + 0.04;
+    let aa = -sw * amp * (0.75 + run * 0.2), ab = sw * amp * (0.75 + run * 0.2), ea = -(0.16 + run * 1.2) - Math.max(0, -aa) * 0.45, eb = -(0.16 + run * 1.2) - Math.max(0, -ab) * 0.45;
+    let tilt = run * 0.2 + mv * 0.03, bob = 0, rootY = 0, lean = sw * 0.035 * mv * (1 - run), az = 0.07 + run * 0.05, gait = true;
+    if (p.sit) { gait = false; la = lb = -1.35; ka = kb = 1.45; aa = ab = -0.95; ea = eb = -0.5; tilt = 0.12; rootY = p.sitY || 0; lean = p.lean || 0; bob = 0; az = 0.14; }
     if (p.jump > 0) { la = -0.6; lb = 0.3; ka = 0.9; kb = 0.7; aa = -2.3; ab = -2.3; ea = eb = -0.3; }
     if (p.punchT > 0) { const f = Math.sin(clamp(p.punchT / 0.3, 0, 1) * Math.PI); ab = -1.55 * f; eb = -1.2 * (1 - f) - 0.05; aa = -0.5; ea = -1.6; tilt += 0.12 * f; }
     if (p.aim) { ab = -1.5; eb = -0.06; tilt *= 0.5; }
     if (p.handsUp) { aa = ab = Math.PI * 0.92; ea = eb = 0.25; }
     if (p.state === 'flee' && !p.handsUp) { aa *= 1.3; ab *= 1.3; }
-    if (down) { tilt = -Math.PI / 2 * clamp(p.tilt, 0, 1); la = 0.15; lb = -0.25; ka = 0.3; kb = 0.1; aa = -0.6; ab = 0.5; ea = eb = -0.4; az = 0.55; bob = 0; rootY = 0.13 * clamp(p.tilt, 0, 1); }
+    if (down) { gait = false; tilt = -Math.PI / 2 * clamp(p.tilt, 0, 1); la = 0.15; lb = -0.25; ka = 0.3; kb = 0.1; aa = -0.6; ab = 0.5; ea = eb = -0.4; az = 0.55; bob = 0; rootY = 0.13 * clamp(p.tilt, 0, 1); }
+    // keep the lower foot on the ground: the hips sink as the legs open and rise at mid-stance
+    if (gait && !(p.jump > 0)) rootY = -(0.8 - Math.max(0.4 * Math.cos(la) + 0.4 * Math.cos(la + ka), 0.4 * Math.cos(lb) + 0.4 * Math.cos(lb + kb))) + run * mv * 0.05 * Math.abs(Math.sin(p.phase * 2 + 0.6));
     const PM = G.pedModels; let mi = null;
     if (PM && PM.on) { if (L.m == null) L.m = PM.pick(p); mi = L.m; }
     const sc = mi != null ? 0.955 * clamp(L.fem ? L.s / 0.95 : L.s, 0.96, 1.04) : L.s;
@@ -316,7 +321,7 @@
     const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
     if (d > 0.01) { const want = Math.atan2(dx, dz); p.th += G.angDiff(p.th, want) * Math.min(1, (turn || 8) * dt); }
     const sn = Math.sin(p.th), cs = Math.cos(p.th);
-    p.vx = sn * spd; p.vz = cs * spd; p.x += p.vx * dt; p.z += p.vz * dt; p.speed = spd; p.phase += spd * dt * 3.4;
+    p.vx = sn * spd; p.vz = cs * spd; p.x += p.vx * dt; p.z += p.vz * dt; p.speed = spd; p.phase += spd * dt * P.gait(spd);
     return d;
   }
   P.update = function (dt) {
