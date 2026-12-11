@@ -100,7 +100,23 @@
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('acol', new THREE.BufferAttribute(col, 4)); g.setAttribute('size', new THREE.BufferAttribute(size, 1));
     const m = pointsMat(true); const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 5; scene.add(p); S.glows = p;
-    G.killGlow = k => { g.attributes.size.array[k] = 0; g.attributes.size.needsUpdate = true; };
+    // pools of light on the ground under the street lamps
+    const pp = [], pc = [], pu = [], pi = [], slot = [];
+    G.lamps.forEach((l, k) => {
+      if (l[1] < 1.5 || l[1] > 9) { slot.push(-1); return; }
+      const c = GLOW_COL[l[3] || 0], rad = Math.min(11, 2.6 + l[1] * 1.15), b = pp.length / 3; slot.push(b);
+      for (let q = 0; q < 4; q++) { const sx = q & 1 ? 1 : -1, sz = q & 2 ? 1 : -1; pp.push(l[0] + sx * rad, 0.17, l[2] + sz * rad); pu.push(sx, sz); pc.push(c[0], c[1] * 0.92, c[2] * 0.8, 1); }
+      pi.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+    });
+    const pg = new THREE.BufferGeometry();
+    pg.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3)); pg.setAttribute('uv', new THREE.Float32BufferAttribute(pu, 2)); pg.setAttribute('acol', new THREE.Float32BufferAttribute(pc, 4)); pg.setIndex(pi);
+    const pm = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, uniforms: { opacity: { value: 0 } },
+      vertexShader: 'attribute vec4 acol; varying vec4 vC; varying vec2 vU; varying float vD; void main(){ vC = acol; vU = uv; vec4 mv = modelViewMatrix * vec4(position,1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform float opacity; varying vec4 vC; varying vec2 vU; varying float vD; void main(){ float d = length(vU); float a = clamp(1.0 - d, 0.0, 1.0); a = a * a * (0.35 + 0.65 * a); gl_FragColor = vec4(vC.rgb, 1.0) * (a * vC.a * opacity * 0.42 * clamp(1.0 - vD / 420.0, 0.0, 1.0)); }'
+    });
+    S.pools = new THREE.Mesh(pg, pm); S.pools.frustumCulled = false; S.pools.renderOrder = 4; scene.add(S.pools);
+    G.killGlow = k => { g.attributes.size.array[k] = 0; g.attributes.size.needsUpdate = true; const b = slot[k]; if (b >= 0) { const a = pg.attributes.acol; for (let q = 0; q < 4; q++) a.array[(b + q) * 4 + 3] = 0; a.needsUpdate = true; } };
   };
 
   // particles: one pooled point cloud for smoke/dust/sparks/fire -----------------
@@ -168,6 +184,7 @@
     for (const m of G.facadeMats) m.emissiveIntensity = e * 0.95;
     if (G.signMats) for (const m of G.signMats) m.emissiveIntensity = 0.12 + e * 0.75;
     const sc = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
+    if (S.pools) { S.pools.material.uniforms.opacity.value = e; S.pools.visible = e > 0.01; }
     if (S.glows) { S.glows.material.uniforms.opacity.value = e; S.glows.material.uniforms.scale.value = sc; S.glows.visible = e > 0.01; }
     FX.mesh.material.uniforms.scale.value = sc; FX.lights.material.uniforms.scale.value = sc;
     G.mats.water.m.emissive.setRGB(0.04 + 0.1 * (1 - S.night), 0.16 + 0.1 * (1 - S.night), 0.18 + 0.08 * (1 - S.night));

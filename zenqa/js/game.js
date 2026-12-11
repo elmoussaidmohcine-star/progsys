@@ -487,7 +487,7 @@
     G.sky.sunL.castShadow = q > 0; r.shadowMap.enabled = q > 0;
     const ms = q === 2 ? 2048 : 1024; if (G.sky.sunL.shadow.mapSize.x !== ms) { G.sky.sunL.shadow.mapSize.set(ms, ms); if (G.sky.sunL.shadow.map) { G.sky.sunL.shadow.map.dispose(); G.sky.sunL.shadow.map = null; } }
     TR.density = [0.7, 0.9, 1][q];
-    if (G.post) G.post.on = q > 0;
+    if (G.post) { G.post.on = q > 0; G.post.ao = q > 1; }
     G.scene.traverse(o => { if (o.material && o.material.isMeshLambertMaterial) o.material.needsUpdate = true; });
     r.setSize(innerWidth, innerHeight);
   };
