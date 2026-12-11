@@ -86,17 +86,17 @@
       id: 'sfenj', who: 'zahra', title: 'Sfenj skhoun', pay: 200,
       intro: ['Sfeygua! S-sfenj skhoun w l-klyan kaytsennaw. Khoud l-motor.|سفيگة! السفنج سخون والكليان كيتسناو. خود الموطور', 'Khamsa d l-komandat. Ila berdou, 3emmer ma tgoul liya jeddatk ma werratekch.|خمسة د الكوماندات. إلا بردو، عمر ما تگول ليا جداتك ما وراتكش'],
       start() {
-        const z = derb(); S.v = mveh('moped', { x: z.x + 3, z: z.z + 2, th: 1 }); vehBlip(S.v); S.step = 0; S.left = 0; S.sacks = []; const used = [];
+        const z = derb(); S.v = mveh('m103', { x: z.x + 3, z: z.z + 2, th: 1 }); vehBlip(S.v); S.step = 0; S.left = 0; S.sacks = []; const used = [];
         for (let k = 0; k < 500 && S.sacks.length < 5; k++) {
           const i = 39 + Math.floor(Math.random() * 24), j = 23 + Math.floor(Math.random() * 22), t = M.typeAt(i, j); if (t !== T.ALLEY && t !== T.MSTREET) continue;
           const x = G.cellX(i), zz = G.cellZ(j); if (G.dist(x, zz, z.x, z.z) < 60 || used.some(u => G.dist(u[0], u[1], x, zz) < 70)) continue;
           used.push([x, zz]); S.sacks.push(PK.add(x, zz, 'sack', 0, () => { S.left--; hud.toast((5 - S.left) + ' / 5 delivered'); })); S.left++;
         }
-        hud.objective('Take the <b>moped</b>');
+        hud.objective('Take your <b>103</b>');
       },
       blips() { return S.sacks.filter(p => !p.gone).map(p => ({ x: p.x, z: p.z, kind: 'dest', big: true })); },
       update() {
-        if (lost(S.v)) return 'The moped is wrecked';
+        if (lost(S.v)) return 'Your 103 is wrecked';
         if (S.step === 0 && inVeh(S.v)) { S.step = 1; S.dyn = []; S.time = 55 + S.left * 34; hud.objective('Deliver the <b>5 orders</b> before the sfenj go cold'); }
         if (S.step === 1 && S.left <= 0) { S.step = 2; S.time = null; hud.timer(null); target(derb().x, derb().z + 3, 3, ZH); hud.objective('Go back to <b>Mi Zahra</b>'); }
         if (S.step === 2 && atTarget()) { say(ZH, 'Chouf had l-bra… ghadi ykhwiw d-derb kamel f tlatin youm.|شوف هاد البرا… غادي يخويو الدرب كامل فتلاتين يوم'); say(ZH, 'Bghaw l-hyout dyalna. Ma 3arfinch belli l-hyout, hiya hna.|بغاو الحيوط ديالنا. ما عارفينش بلي الحيوط، هي حنا'); return true; }
@@ -107,13 +107,13 @@
       id: 'salma', who: 'salma', title: 'L-motor d Salma', pay: 300,
       intro: ['L-motor dyalek mat a Sfeygua. Nsawbou lik… ila rbe7ti liya wahed s-sbaq.|الموطور ديالك مات أ سفيگة. نصاوبو ليك… إلا ربحتي ليا واحد السباق', 'Wahed l-kliane ma bghach ykhellesni. Ila sbeqtih, ykhelles. Yallah.|واحد الكليان ما بغاش يخلصني. إلا سبقتيه، يخلص. يالله'],
       start() {
-        const g = M.poi.garageTrike || M.poi.hamza; S.step = 0; S.v = mveh('moped', { x: g.x, z: g.z, th: g.th || 0 }); vehBlip(S.v);
+        const g = M.poi.garageTrike || M.poi.hamza; S.step = 0; S.v = mveh('m103', { x: g.x, z: g.z, th: g.th || 0 }); vehBlip(S.v);
         S.gates = []; let px = S.v.x, pz = S.v.z;
         for (let k = 0; k < 6; k++) { let best = null; for (let q = 0; q < 8; q++) { const c = roadNear(px, pz, 120, 180); if (!c || S.gates.some(u => G.dist(u[0], u[1], c.x, c.z) < 90)) continue; best = c; break; } if (!best) break; S.gates.push([best.x, best.z]); px = best.x; pz = best.z; }
-        S.n = 0; hud.objective('Get on the <b>moped</b>');
+        S.n = 0; hud.objective('Get on your <b>103</b>');
       },
       update() {
-        if (lost(S.v)) return 'The moped is wrecked';
+        if (lost(S.v)) return 'Your 103 is wrecked';
         if (!S.gates.length) return true;
         if (S.step === 0 && inVeh(S.v)) { S.step = 1; S.dyn = []; const g = S.gates[0]; S.time = 14 + G.dist(g[0], g[1], S.v.x, S.v.z) / 9; target(g[0], g[1], 7, 'Gate'); hud.objective('Beat his time — <b>' + S.gates.length + ' gates</b>'); }
         if (S.step === 1 && atTarget() && inVeh(S.v)) { S.n++; if (G.audio) G.audio.pickup(); if (S.n >= S.gates.length) { say('Salma', 'Khellesni! Daba nta sahbi a Sfeygua. Ach ma khassek, aji.|خلصني! دابا نتا صاحبي أ سفيگة. آش ما خاصك، أجي'); return true; } const g = S.gates[S.n], o = S.gates[S.n - 1]; target(g[0], g[1], 7, 'Gate'); S.time += G.dist(g[0], g[1], o[0], o[1]) / 10.5; hud.objective('Beat his time — <b>' + (S.gates.length - S.n) + ' gates</b> left'); }
@@ -268,7 +268,7 @@
     { // 14
       id: 'traversee', who: 'salma', title: 'L-3bour', pay: 1500,
       intro: ['L-journaliste katsennak f Guéliz. Walakin Tazi sedd l-mdina kamla.|الجورناليست كتسناك فگيليز. ولكن التازي سد المدينة كاملة', 'Khoud l-motor — ana b t-tomobil n7ell lik t-triq. Ma tw9efch!|خود الموطور، أنا بالطوموبيل نحل ليك الطريق. ما توقفش'],
-      start() { S.step = 0; const z = derb(); S.v = mveh('moped', { x: z.x + 3, z: z.z + 2, th: 1 }); vehBlip(S.v); if (away(z, 120)) { const r = roadNear(pl().x, pl().z, 6, 40, G.MASK.small); if (r) { S.v.x = r.x; S.v.z = r.z; } } hud.objective('Get on the <b>moped</b>'); },
+      start() { S.step = 0; const z = derb(); S.v = mveh('m103', { x: z.x + 3, z: z.z + 2, th: 1 }); vehBlip(S.v); if (away(z, 120)) { const r = roadNear(pl().x, pl().z, 6, 40, G.MASK.small); if (r) { S.v.x = r.x; S.v.z = r.z; } } hud.objective('Get on your <b>103</b>'); },
       update() {
         const g = M.poi.majorelleGate;
         if (S.step === 0 && (pl().veh)) { S.step = 1; S.dyn = []; POL.setHeat(3); POL.lockMin = true; target(g.x, g.z, 6, 'Journalist'); hud.objective('Cross the whole city to the <b>journalist</b> in Guéliz'); }

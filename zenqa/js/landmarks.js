@@ -133,6 +133,7 @@
       pg.cbox(s.x1 + 0.4, 2.2, -153.2, 0.3, 0.5, 0.3, [0.85, 0.65, 0.25], { bottom: true }); G.lamps.push([s.x1 + 0.5, 2.5, -153.2, 1]);
       sign(['RIAD ZENQA'], 4.2, 0.9, '#f2ede4', '#2f5fb3', s.x1 + 0.08, 4.1, -150, Math.PI / 2, { border: '#2f5fb3' });
       M.poi.riad = { x: s.x1 + 3.2, z: -150 };
+      G.parkSpots.push({ x: s.x1 + 5.2, z: -147, th: 0.3, types: ['m103'], keep: true });   // Sfeygua's own 103, outside the riad
       addBush(s.x1 + 0.9, -146.4, 1.0, 3, 0.4);
     }
 

@@ -242,6 +242,7 @@
         });
       }
       case 'moped': return moped(d);
+      case 'm103': return m103(d);
       case 'trike': return trike(d);
     }
     throw new Error('model ' + type);
@@ -275,6 +276,37 @@
     for (const sd of [-1, 1]) mb.tube([sd * 0.11, 0.76, -0.55], [sd * 0.11, 0.76, -0.9], 0.012, 0.012, CHROME, DETAIL, 5); mb.tube([-0.11, 0.76, -0.9], [0.11, 0.76, -0.9], 0.012, 0.012, CHROME, DETAIL, 5); mb.tube([-0.11, 0.76, -0.7], [0.11, 0.76, -0.7], 0.012, 0.012, CHROME, DETAIL, 5);
     mb.box(-0.05, 0.6, -0.93, 0.05, 0.67, -0.88, TAIL, LIGHT, true); mb.box(-0.09, 0.46, -0.94, 0.09, 0.58, -0.925, PLATE, DETAIL);
     for (const sd of [-1, 1]) mb.tube([sd * 0.09, 0.3, 0.0], [sd * 0.2, 0.3, 0.0], 0.016, 0.016, RUBBER, DETAIL, 5);
+    return mb.build();
+  }
+  // the classic pedal moped of Moroccan streets: pressed-steel spine frame, long flat saddle, pedals, tall spoked wheels
+  function m103(d) {
+    const mb = new MB(), wr = d.wr, zf = d.wb / 2, zr = -d.wb / 2, ALU = [0.62, 0.63, 0.65], SEAT = [0.07, 0.06, 0.06];
+    bikeFront(mb, zf, zf - 0.2, 1.02, wr);
+    // spine: steering head down to the engine, then the box section that carries the saddle
+    mb.tube([0, 0.9, zf - 0.22], [0, 0.56, 0.02], 0.06, 0.075, WHITE, PAINT, 10);
+    mb.ball(0, 0.75, zf - 0.36, 0.085, 0.07, 0.17, WHITE, PAINT, 12);                              // fuel tank blended into the spine
+    mb.ball(0, 0.835, zf - 0.34, 0.03, 0.016, 0.03, CHROME, DETAIL, 6);                            // filler cap
+    mb.box(-0.075, 0.47, -0.52, 0.075, 0.66, 0.06, WHITE, PAINT, true);                            // body under the saddle
+    for (const sd of [-1, 1]) { mb.box(sd * 0.078 - 0.004, 0.5, -0.46, sd * 0.078 + 0.004, 0.63, -0.02, [0.92, 0.92, 0.9], DETAIL); mb.box(sd * 0.083 - 0.003, 0.545, -0.4, sd * 0.083 + 0.003, 0.585, -0.08, WHITE, PAINT); }   // side covers with a colour flash
+    mb.box(-0.12, 0.66, -0.66, 0.12, 0.7, 0.02, SEAT, DETAIL, true); mb.ball(0, 0.72, -0.32, 0.125, 0.045, 0.35, SEAT, DETAIL, 12);   // long two-up saddle
+    // engine, variator cover, pedals and chain
+    mb.tube([-0.07, 0.34, 0.06], [0.07, 0.34, 0.06], 0.085, 0.085, ALU, DETAIL, 10);
+    mb.tube([0, 0.34, 0.1], [0, 0.42, 0.3], 0.055, 0.06, ALU, DETAIL, 8);                           // cylinder, finned
+    for (let k = 0; k < 4; k++) mb.tube([0, 0.355 + k * 0.02, 0.14 + k * 0.045], [0, 0.36 + k * 0.02, 0.152 + k * 0.045], 0.075, 0.075, [0.5, 0.5, 0.52], DETAIL, 8);
+    mb.tube([-0.1, 0.36, -0.12], [-0.075, 0.36, -0.12], 0.12, 0.12, ALU, DETAIL, 14); mb.tube([-0.1, 0.34, 0.06], [-0.1, 0.36, -0.12], 0.03, 0.03, [0.2, 0.2, 0.2], DETAIL, 5);
+    mb.tube([-0.13, 0.3, -0.03], [0.13, 0.3, -0.03], 0.014, 0.014, CHROME, DETAIL, 5);
+    for (const sd of [-1, 1]) { mb.tube([sd * 0.13, 0.3, -0.03], [sd * 0.13, 0.3 - sd * 0.11, -0.03 + sd * 0.1], 0.012, 0.012, CHROME, DETAIL, 5); mb.box(sd * 0.13 - 0.01, 0.29 - sd * 0.11, -0.07 + sd * 0.1, sd * 0.13 + sd * 0.09 + 0.01, 0.31 - sd * 0.11, 0.01 + sd * 0.1, RUBBER, DETAIL); }
+    mb.tube([0.085, 0.3, -0.03], [0.07, wr, zr], 0.012, 0.012, [0.18, 0.18, 0.18], DETAIL, 4);       // chain
+    mb.tube([0.1, 0.3, 0.2], [0.11, 0.26, -0.1], 0.022, 0.03, CHROME, DETAIL, 8); mb.tube([0.11, 0.26, -0.1], [0.12, 0.3, zr - 0.08], 0.045, 0.04, CHROME, DETAIL, 8);   // exhaust
+    // rear: swing arm, shocks, mudguard, rack, light, plate
+    for (const sd of [-1, 1]) { mb.tube([sd * 0.07, wr, zr], [sd * 0.06, 0.4, -0.1], 0.018, 0.018, TRIM, DETAIL, 6); mb.tube([sd * 0.075, wr, zr], [sd * 0.075, 0.64, zr + 0.14], 0.022, 0.022, CHROME, DETAIL, 6); mb.tube([sd * 0.075, wr + 0.06, zr + 0.025], [sd * 0.075, 0.5, zr + 0.1], 0.03, 0.03, [0.15, 0.15, 0.15], DETAIL, 6); }
+    const R = []; for (let k = 0; k <= 8; k++) { const a = 0.35 + k / 8 * 2.2, y = wr + Math.sin(a) * (wr + 0.03), z = zr + Math.cos(a) * (wr + 0.03); R.push([[-0.065, y - 0.02, z], [-0.04, y, z], [0.04, y, z], [0.065, y - 0.02, z]]); }
+    mb.rings(R, WHITE, PAINT, { open: true });
+    for (const sd of [-1, 1]) mb.tube([sd * 0.1, 0.71, -0.62], [sd * 0.1, 0.71, -0.97], 0.011, 0.011, CHROME, DETAIL, 5);
+    for (const z of [-0.97, -0.8]) mb.tube([-0.1, 0.71, z], [0.1, 0.71, z], 0.011, 0.011, CHROME, DETAIL, 5);
+    for (const sd of [-1, 1]) mb.tube([sd * 0.1, 0.71, -0.95], [sd * 0.07, wr + 0.05, zr], 0.009, 0.009, CHROME, DETAIL, 4);
+    mb.box(-0.045, 0.56, -0.99, 0.045, 0.64, -0.94, TAIL, LIGHT, true); mb.box(-0.085, 0.42, -1.0, 0.085, 0.54, -0.985, PLATE, DETAIL);
+    mb.tube([0, 0.3, -0.2], [0.02, 0.05, -0.28], 0.012, 0.012, [0.2, 0.2, 0.2], DETAIL, 4);            // centre stand
     return mb.build();
   }
   function trike(d) {

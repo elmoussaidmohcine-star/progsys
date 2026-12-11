@@ -19,7 +19,7 @@
   // ---------------------------------------------------------------- AI path following
   function aiInit(v, i, j, h, mode, o) {
     const d = v.def;
-    const mask = mode === 'traffic' || mode === 'fleeing' ? (d.key === 'moped' || d.key === 'trike' ? G.MASK.small : M.typeAt(i, j) === T.DIRT ? G.MASK.offroad : G.MASK.car) : G.MASK.any;
+    const mask = mode === 'traffic' || mode === 'fleeing' ? (d.two || d.key === 'trike' ? G.MASK.small : M.typeAt(i, j) === T.DIRT ? G.MASK.offroad : G.MASK.car) : G.MASK.any;
     v.ai = Object.assign({ mode, i, j, h, h0: h, lane: [-5, -1, 3][Math.floor(Math.random() * 3)], pts: [], last: { x: v.x, z: v.z }, wait: 0, creep: 0, k: 0.85 + Math.random() * 0.3, mask, panic: 0, rev: 0, slow: 0, honk: 0 }, o || {});
     if (d.key === 'bus' || d.key === 'van') v.ai.lane = 3;
   }
@@ -184,7 +184,7 @@
     const mix = t === T.ALLEY ? MIX.alley : t === T.MSTREET ? MIX.medina : t === T.DIRT ? MIX.dirt : cz === Z.INDUSTRIAL ? MIX.ind : MIX.road;
     let type = pickW(mix);
     if (POL.heat === 0 && t !== T.ALLEY && t !== T.MSTREET && t !== T.DIRT && Math.random() < 0.04) type = 'police';
-    const mask = type === 'moped' || type === 'trike' ? G.MASK.small : t === T.DIRT ? G.MASK.offroad : G.MASK.car;
+    const mask = type === 'moped' || type === 'm103' || type === 'trike' ? G.MASK.small : t === T.DIRT ? G.MASK.offroad : G.MASK.car;
     if (!(mask & (1 << t))) return;
     const h = headingFor(i, j, mask); if (h < 0) return;
     const v = TR.spawnAt(type, i, j, h, 'traffic');

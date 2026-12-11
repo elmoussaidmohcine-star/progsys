@@ -16,6 +16,7 @@
     sport: { name: 'Simoun GT', L: 4.3, W: 1.86, H: 1.2, wb: 2.6, wr: 0.33, mass: 1250, maxSp: 54, acc: 15, grip: 11, lat: 19, hp: 90, paints: [0xc1121f, 0xf2c230, 0xf2f2ee, 0x1a1a1e].map(hex) },
     van: { name: 'Fourgon Kasbah', L: 4.9, W: 1.9, H: 2.15, wb: 3.0, wr: 0.36, mass: 2000, maxSp: 31, acc: 6.5, grip: 7.5, lat: 12, hp: 160, paints: [0xf2f2ee, 0xd9d2bc, 0x9aa7ae].map(hex) },
     bus: { name: 'Bus de Ville', L: 10.4, W: 2.5, H: 3.0, wb: 5.6, wr: 0.5, mass: 9000, maxSp: 24, acc: 4, grip: 7, lat: 9, hp: 400, paints: [hex(0xe9e2d0)] },
+    m103: { name: '103', L: 1.85, W: 0.62, H: 1.1, wb: 1.18, wr: 0.31, mass: 150, maxSp: 27, acc: 10.5, grip: 12, lat: 17, hp: 75, bike: true, offroad: true, paints: [0x1f3f7a].map(hex) },
     moped: { name: 'Zitouna 49', L: 1.8, W: 0.62, H: 1.1, wb: 1.2, wr: 0.28, mass: 160, maxSp: 25, acc: 9.5, grip: 12, lat: 17, hp: 60, bike: true, offroad: true, paints: [0x1f4f8f, 0x9a1f1f, 0x2a2d33, 0x6a7f6a, 0xe2b93b].map(hex) },
     trike: { name: 'Triporteur', L: 3.0, W: 1.36, H: 1.5, wb: 2.0, wr: 0.28, mass: 420, maxSp: 19, acc: 6, grip: 9, lat: 11, hp: 90, bike: true, paints: [0x2f5f9a, 0xb8322a, 0x2f7f5a].map(hex) },
     police: { name: 'Police Berline', L: 4.5, W: 1.78, H: 1.44, wb: 2.7, wr: 0.32, mass: 1400, maxSp: 44, acc: 12, grip: 10, lat: 17, hp: 170, paints: [hex(0xf2f2ee)], cop: true },
@@ -27,10 +28,11 @@
     d.cr = d.W / 2 + 0.06; const half = d.L / 2 - d.cr, n = d.L > 7 ? 5 : d.L > 3 ? 3 : 2;
     d.circ = []; for (let q = 0; q < n; q++) d.circ.push(n === 1 ? 0 : -half + q * (2 * half) / (n - 1));
     d.rad = d.L / 2 + 0.3;
-    d.wheels = k === 'moped' ? [[0, d.wb / 2, 1], [0, -d.wb / 2, 0]] : k === 'trike' ? [[0, d.wb / 2, 1], [d.W / 2 - 0.1, -d.wb / 2 + 0.2, 0], [-d.W / 2 + 0.1, -d.wb / 2 + 0.2, 0]]
+    d.two = k === 'moped' || k === 'm103';
+    d.wheels = d.two ? [[0, d.wb / 2, 1], [0, -d.wb / 2, 0]] : k === 'trike' ? [[0, d.wb / 2, 1], [d.W / 2 - 0.1, -d.wb / 2 + 0.2, 0], [-d.W / 2 + 0.1, -d.wb / 2 + 0.2, 0]]
       : [[d.W / 2 - 0.12, d.wb / 2, 1], [-d.W / 2 + 0.12, d.wb / 2, 1], [d.W / 2 - 0.12, -d.wb / 2, 0], [-d.W / 2 + 0.12, -d.wb / 2, 0]];
     if (k === 'bus') d.wheels[2][1] = d.wheels[3][1] = -d.wb / 2 - 0.4;
-    d.ww = d.bike ? 0.1 : k === 'bus' ? 0.3 : d.wr > 0.4 ? 0.27 : 0.22;
+    d.ww = k === 'm103' ? 0.065 : d.bike ? 0.1 : k === 'bus' ? 0.3 : d.wr > 0.4 ? 0.27 : 0.22;
     if (!d.bike) for (const w of d.wheels) w[0] = Math.sign(w[0]) * (d.W / 2 - d.ww / 2 - 0.015);
   }
 
@@ -106,7 +108,7 @@
         g.box(-hw - 0.02, 0.3, L / 2 - 0.1, hw + 0.02, 0.55, L / 2 + 0.08, DARK); g.box(-hw - 0.02, 0.3, -L / 2 - 0.08, hw + 0.02, 0.55, -L / 2 + 0.1, DARK);
         break;
       }
-      case 'moped': {
+      case 'm103': case 'moped': {
         const fr = mul(paint, 0.9);
         g.box(-0.04, 0.3, -0.5, 0.04, 0.42, 0.45, DARK, { bottom: true });                       // frame
         g.extrude([[0.4, 0.3], [0.62, 1.0], [0.52, 1.02], [0.3, 0.42]], 0.035, fr, fr);              // fork
@@ -320,7 +322,7 @@
     // lateral acceleration from the yaw rate actually achieved (not from the steering angle)
     let yr = 0; if (dt > 0 && v.lastTh !== undefined) yr = G.angDiff(v.lastTh, v.th) / dt; v.lastTh = v.th;
     v.yawRate = G.damp(v.yawRate || 0, clamp(yr, -3, 3), 10, dt);
-    const latA = v.vf * v.yawRate, two = d.key === 'moped';
+    const latA = v.vf * v.yawRate, two = d.two;
     if (two) { v.roll = G.damp(v.roll, v.wreck ? 1.2 : clamp(-Math.atan(latA / 9.8) * 0.9, -0.5, 0.5) + (!v.driver && !v.ai && !v.rider ? 0.2 : 0), 7, dt); v.pitch = 0; }
     else { v.roll = G.damp(v.roll, clamp(latA * 0.006, -0.07, 0.07), 6, dt); v.pitch = G.damp(v.pitch, clamp(-acc * 0.0035, -0.05, 0.05), 5, dt); }
     if (v.rider) v.rider.lean = two ? v.roll : 0;
@@ -329,8 +331,8 @@
     v.wrot += v.vf / d.wr * dt;
     for (let k = 0; k < d.wheels.length; k++) {
       const w = d.wheels[k];
-      e1.set(v.wrot, w[2] ? v.steer * (d.key === 'moped' ? 0.6 : 1) : 0, d.key === 'moped' ? v.roll : 0, 'ZYX'); q1.setFromEuler(e1);
-      if (d.key === 'moped') v1.set(w[0] - Math.sin(v.roll) * d.wr, Math.cos(v.roll) * d.wr, w[1]); else v1.set(w[0], d.wr, w[1]); s1.set(d.ww, d.wr, d.wr);
+      e1.set(v.wrot, w[2] ? v.steer * (d.two ? 0.6 : 1) : 0, d.two ? v.roll : 0, 'ZYX'); q1.setFromEuler(e1);
+      if (d.two) v1.set(w[0] - Math.sin(v.roll) * d.wr, Math.cos(v.roll) * d.wr, w[1]); else v1.set(w[0], d.wr, w[1]); s1.set(d.ww, d.wr, d.wr);
       m4.compose(v1, q1, s1); m5.multiplyMatrices(v.group.matrix, m4);
       V.wheelMesh.setMatrixAt(v.wheels[k], m5);
     }
