@@ -177,7 +177,7 @@
     S.fog.copy(S.hor).lerp(S.top, 0.12);
     G.scene.fog.color.copy(S.fog);
     S.sunL.color.copy(S.sun); S.sunL.intensity = S.sunI;
-    S.hemi.intensity = S.amb; S.hemi.color.copy(S.top).lerp(new THREE.Color(1, 1, 1), 0.62 - S.night * 0.3); S.hemi.groundColor.setRGB(0.82, 0.68, 0.52).lerp(S.hor, 0.4).multiplyScalar(1 - S.night * 0.35);
+    S.hemi.intensity = S.amb + (G.cine && G.cine.on ? 0.22 * S.night : 0);   // a little fill light on faces in night scenes S.hemi.color.copy(S.top).lerp(new THREE.Color(1, 1, 1), 0.62 - S.night * 0.3); S.hemi.groundColor.setRGB(0.82, 0.68, 0.52).lerp(S.hor, 0.4).multiplyScalar(1 - S.night * 0.35);
     S.sunL.target.position.set(focus.x, 0, focus.z);
     S.sunL.position.set(focus.x + S.dir.x * 320, S.dir.y * 320, focus.z + S.dir.z * 320);
     const e = G.smooth(G.clamp((S.night - 0.15) / 0.6, 0, 1));

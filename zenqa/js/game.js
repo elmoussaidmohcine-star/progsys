@@ -419,7 +419,7 @@
     if (G.missions) G.missions.reset();
     cam.cine = null; cam.pitch = 0.3; cam.yaw = pl.th; updateCamera(0, true);
     game.state = 'play'; G.hud.show(true);
-    if (!s) setTimeout(() => { G.hud.toast('Guéliz', 'Marrakech'); }, 600);
+    if (!s) setTimeout(() => { if (game.state === 'play' && G.missions && G.missions.scene && !game.flags.sc_open) G.missions.scene('open'); }, 700);
   };
   const LEDGE = { x: 0, z: 0, h: 0 };
   // jump next to a wall you can reach: climb it

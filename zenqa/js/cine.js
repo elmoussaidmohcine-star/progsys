@@ -8,6 +8,13 @@
   const v3 = (a, y) => Array.isArray(a) ? a : [a.x, (a.y || 0) + (y == null ? 1.5 : y), a.z];
   const ease = x => x * x * (3 - 2 * x);
 
+  const clear = (x0, z0, x1, z1) => !G.col || !G.col.los || G.col.los(x0, z0, x1, z1);
+  const TMP = { hit: false, x: 0, z: 0 };
+  // a camera position on a circle around a point, turned away from walls that would hide it
+  C.around = function (c, r, y, a0) {
+    for (let k = 0; k < 8; k++) { const a = a0 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.785, x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r; if (clear(x, z, c.x, c.z) && !(G.col.resolve && G.col.resolve(x, z, 1.3, TMP, y))) return [x, y, z]; }
+    return [c.x + Math.sin(a0) * r, y, c.z + Math.cos(a0) * r];
+  };
   // spawn a scene actor (removed when the scene ends)
   C.actor = function (x, z, th, look, o) {
     const p = P.add(x, z, 'civ', Object.assign({ skin: G.hex(0xc98f62), top: G.hex(0x2a2a30), bot: G.hex(0x1a1a1e), robe: null, hat: 0, hatCol: null, s: 1, fem: false }, look || {}), Object.assign({ keep: true, npc: true, state: 'idle', th: th || 0 }, o || {}));
@@ -17,13 +24,17 @@
   C.faceEach = (a, b) => { face(a, b); face(b, a); };
   // over-the-shoulder shot: the camera sits behind `from`, looking at `at`
   C.over = function (at, from, who, line, side, o) {
-    const dx = at.x - from.x, dz = at.z - from.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, s = side || 1;
-    const cx = from.x - ux * 0.95 + uz * 0.48 * s, cz = from.z - uz * 0.95 - ux * 0.48 * s;
-    return Object.assign({ cam: [cx, 1.68, cz], to: [cx + ux * 0.18, 1.66, cz + uz * 0.18], look: [at.x - uz * 0.1 * s, (at.y || 0) + 1.52, at.z + ux * 0.1 * s], fov: 36, who, line, sp: at, li: from }, o || {});
+    const li0 = from;
+    const dx = at.x - from.x, dz = at.z - from.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d; let s = side || 1;
+    if (d < 1.5) from = { x: at.x - ux * 1.5, z: at.z - uz * 1.5 };   // too close: pull the camera back
+    let cx = from.x - ux * 0.95 + uz * 0.48 * s, cz = from.z - uz * 0.95 - ux * 0.48 * s;
+    if (!clear(cx, cz, at.x, at.z)) { s = -s; cx = from.x - ux * 0.95 + uz * 0.48 * s; cz = from.z - uz * 0.95 - ux * 0.48 * s; }   // a wall is in the way: other shoulder
+    return Object.assign({ cam: [cx, 1.68, cz], to: [cx + ux * 0.18, 1.66, cz + uz * 0.18], look: [at.x - uz * 0.1 * s, (at.y || 0) + 1.52, at.z + ux * 0.1 * s], fov: 36, who, line, sp: at, li: li0 }, o || {});
   };
   // two people seen from the side
   C.two = function (a, b, who, line, side, o) {
-    const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1, s = side || 1, r = Math.max(3.2, d * 1.5);
+    const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1, r = Math.max(3.2, d * 1.5); let s = side || 1;
+    if (!clear(mx + dz / d * r * s, mz - dx / d * r * s, mx, mz)) s = -s;
     const cx = mx + dz / d * r * s, cz = mz - dx / d * r * s;
     return Object.assign({ cam: [cx, 1.5, cz], to: [cx - dz / d * 0.5 * s, 1.5, cz + dx / d * 0.5 * s], look: [mx, 1.3, mz], fov: 42, who, line }, o || {});
   };
@@ -59,7 +70,7 @@
     const f = onEnd; onEnd = null; shots = null; if (f) f();
   }
   C.skip = end;
-  C.next = () => { if (C.on && hold <= 0) { hold = 0.25; if (k + 1 < shots.length) show(k + 1); else end(); } };
+  C.next = force => { if (C.on && (force === true || hold <= 0)) { hold = 0.25; if (k + 1 < shots.length) show(k + 1); else end(); } };
 
   // opt: { hour } temporarily sets the time of day; the callback runs when the scene is over or skipped
   C.play = function (list, done, opt) {
@@ -87,6 +98,6 @@
   };
   addEventListener('DOMContentLoaded', () => {
     const b = document.getElementById('cine-skip'); if (b) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); end(); });
-    const n = document.getElementById('cine-next'); if (n) n.addEventListener('pointerdown', e => { e.preventDefault(); C.next(); });
+    const n = document.getElementById('cine-next'); if (n) n.addEventListener('pointerdown', e => { e.preventDefault(); C.next(false); });
   });
 })(window.G);

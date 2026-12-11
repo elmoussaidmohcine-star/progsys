@@ -76,6 +76,14 @@
     if (!seen) S.sus = Math.max(0, S.sus - dt * 0.12);
     hud.meter('Suspicion', Math.min(1, S.sus), 'var(--clay)'); return S.sus;
   }
+  // a standing place near a point that is not inside a wall or a kiosk
+  function freeSpot(c) {
+    const O = { hit: false, x: 0, z: 0 }, sh = (G.extras && G.extras.shops) || [];
+    for (let k = 0; k < 40; k++) { const r = k ? 3 + Math.floor((k - 1) / 8) * 2.5 : 0, a = k * 0.785, x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r; if (!G.col.resolve(x, z, 1.5, O, 0.5) && !sh.some(q => G.dist(q.x, q.z, x, z) < 5)) return { x, z }; }
+    return { x: c.x, z: c.z };
+  }
+  // play a scene inside a mission; the mission ends (S.fin) when it is over. Falls back to plain subtitles.
+  function staged(shots, lines) { const st = S; if (!(G.cine && shots && G.cine.play(shots, () => { st.fin = true; }))) { if (!(G.cine && G.cine.off)) for (const l of lines) say(l[1], l[2]); st.fin = true; } }
   const wake = () => { for (const t of S.thugs) t.passive = false; };
   const ring = (c, n, r0, r1, o) => { for (let k = 0; k < n; k++) { const a = k / n * 6.283 + 0.4, r = r0 + (k % 3) / 2 * (r1 - r0); const t = thug(c.x + Math.sin(a) * r, c.z + Math.cos(a) * r, 9 + k * 2); if (t) Object.assign(t, o || {}); } };
   const derb = () => M.poi.zineb, away = (c, d) => G.dist(pl().x, pl().z, c.x, c.z) > d;
@@ -210,12 +218,14 @@
           if (S.run) S.npcs.push(S.run); S.time = 80; S.dyn = [{ get x() { return S.run.x; }, get z() { return S.run.z; }, kind: 'target', big: true }];
           say(ME, 'Hamza! Wqef!|حمزة! وقف'); hud.objective('<b>Catch Hamza</b> on foot');
         }
+        if (S.step === 9) return S.fin ? true : undefined;
         if (S.step === 1) {
           const r = S.run; if (!r || r.gone || r.state === 'dead') return 'Hamza is gone';
           const d = G.dist(r.x, r.z, pl().x, pl().z); if (d > 120) return 'Hamza got away';
           if (r.state !== 'down') { r.state = 'flee'; r.t = 99; r.fx = pl().x; r.fz = pl().z; r.fleeSp = Math.max(4.4, 5.8 - S.t * 0.025); }
           if (d < 1.8 && !pl().veh) { r.npc = true; r.state = 'idle'; r.t = 999; r.handsUp = true; r.face = pl(); S.dyn = [];
-            say('Hamza', 'Kaddour chad liya d-dyoun, w kayhedded mmi. Be3t darek bach nsellek dari.|قدور شاد ليا الديون، وكيهدد مي. بعت دارك باش نسلك داري'); say('Hamza', 'Drebni ila bghiti. Hak — USB, fiha l-hsabat dyalou kamlin.|ضربني إلا بغيتي. هاك، يو إس بي، فيها الحسابات ديالو كاملين'); say(ME, 'Lla. 3awenni nrejje3ha.|لا. عاوني نرجعها'); return true; }
+            const L = [['a', 'Hamza', 'Kaddour chad liya d-dyoun, w kayhedded mmi. Be3t darek bach nsellek dari.|قدور شاد ليا الديون، وكيهدد مي. بعت دارك باش نسلك داري'], ['a', 'Hamza', 'Drebni ila bghiti. Hak — USB, fiha l-hsabat dyalou kamlin.|ضربني إلا بغيتي. هاك، يو إس بي، فيها الحسابات ديالو كاملين'], ['b', ME, 'Lla. 3awenni nrejje3ha.|لا. عاوني نرجعها']];
+            r.handsUp = false; S.step = 9; hud.timer(null); S.time = null; staged(G.cine && G.cine.talk(r, pl(), L, false), L); }
         }
       }
     },
@@ -260,9 +270,18 @@
       blips() { return thugBlips(); },
       update() {
         const c = S.c;
-        if (S.step === 0 && !away(c, 60)) { S.step = 1; clearTarget(); ring(c, 7, 6, 18); S.h = npc(c.x, c.z, Object.assign({ skin: G.hex(0xc98f62), robe: null, hat: 0, hatCol: null, s: 1, fem: false }, WHO.hamza.look), { handsUp: true }); hud.objective('Free Hamza — <b>7 guards</b>'); }
-        if (S.step === 1) { const n = alive().length; if (n !== S.n) { S.n = n; if (n) hud.objective('Free Hamza — <b>' + n + ' guards</b> left'); } if (!n) { S.step = 2; target(c.x, c.z, 2.2, 'Hamza'); hud.objective('Reach <b>Hamza</b>'); } }
-        if (S.step === 2 && atTarget()) { if (G.audio) G.audio.shot(c.x + 8, c.z, false); if (S.h && !S.h.gone) { S.h.handsUp = false; S.h.state = 'down'; S.h.t = 999; S.h.tilt = 0.01; } say(ME, 'Hamza! Lla lla lla… dik r-rsasa kant dyali!|حمزة! لا لا لا… ديك الرصاصة كانت ديالي'); say('Hamza', 'Goul l jeddatk… bghit wahed s-sfenja. Khayba.|گول لجداتك… بغيت واحد السفنجة. خايبة'); return true; }
+        if (S.step === 0 && !away(c, 60)) { S.step = 1; clearTarget(); ring(c, 7, 6, 18); const hp = freeSpot(c); S.h = npc(hp.x, hp.z, Object.assign({ skin: G.hex(0xc98f62), robe: null, hat: 0, hatCol: null, s: 1, fem: false }, WHO.hamza.look), { handsUp: true }); hud.objective('Free Hamza — <b>7 guards</b>'); }
+        if (S.step === 1) { const n = alive().length; if (n !== S.n) { S.n = n; if (n) hud.objective('Free Hamza — <b>' + n + ' guards</b> left'); } if (!n) { S.step = 2; target(S.h && !S.h.gone ? S.h.x : c.x, S.h && !S.h.gone ? S.h.z : c.z, 2.2, 'Hamza'); hud.objective('Reach <b>Hamza</b>'); } }
+        if (S.step === 2 && atTarget()) { if (G.audio) G.audio.shot(c.x + 8, c.z, false); if (S.h && !S.h.gone) { S.h.handsUp = false; S.h.state = 'down'; S.h.t = 999; S.h.tilt = 0.01; } const h = S.h && !S.h.gone ? S.h : { x: c.x, z: c.z }, q = pl(), CI = G.cine; h.th = Math.atan2(h.x - q.x, h.z - q.z);   // he falls towards you, into the open
+          const a0 = Math.atan2(q.x - h.x, q.z - h.z) + 0.7, bx = h.x - Math.sin(h.th || 0) * 0.8, bz = h.z - Math.cos(h.th || 0) * 0.8;
+          const L = [['b', ME, 'Hamza! Lla lla lla… dik r-rsasa kant dyali!|حمزة! لا لا لا… ديك الرصاصة كانت ديالي'], ['a', 'Hamza', 'Goul l jeddatk… bghit wahed s-sfenja. Khayba.|گول لجداتك… بغيت واحد السفنجة. خايبة']];
+          S.step = 9; const up = CI && CI.around(h, 2.2, 3.6, a0);   // high angles: street furniture cannot hide him
+          staged(CI && [
+            { cam: CI.around(h, 2.6, 3.4, a0), to: CI.around(h, 2.2, 3.0, a0), look: [bx, 0.3, bz], fov: 42, who: ME, line: L[0][2] },
+            { cam: CI.around(h, 1.7, 2.5, a0 + 1.6), to: CI.around(h, 1.5, 2.2, a0 + 1.6), look: [bx, 0.25, bz], fov: 38, who: 'Hamza', line: L[1][2] },
+            { cam: up, to: [h.x + (up[0] - h.x) * 1.6, 13, h.z + (up[2] - h.z) * 1.6], look: [bx, 0.3, bz], fov: 42, t: 5 }
+          ], L); }
+        if (S.step === 9) return S.fin ? true : undefined;
       }
     },
     { // 14
@@ -355,6 +374,16 @@
   // the stall in the derb: Mi Zahra is the contact ped when she is there, otherwise a stand-in
   function stall() { const z = derb(), c = MS.contacts.zahra, zp = c && c.ped && !c.ped.gone ? c.ped : cast('zahra', z.x, z.z - 1.6, 0); return { z, zp }; }
   const SCENES = {
+    // Opening — dawn in the derb
+    open() {
+      const CI = G.cine, { z, zp } = stall(), me = hero(z.x - 0.9, z.z + 0.7, 0); if (!me) return null; CI.faceEach(zp, me);
+      return [
+        { cam: [z.x + 30, 26, z.z + 60], to: [z.x + 14, 9, z.z + 26], look: [z.x, 2, z.z], fov: 45, t: 5.5, who: '', line: 'Mrrakch, l-mdina l-qdima — d-derb|مراكش، المدينة القديمة — الدرب' },
+        CI.two(zp, me, ZH, 'Sfeygua! Had s-sfenja ke7la b7al l-fa7m. Bbak kan kaytiyyebha b 3inih mghemmdin.|سفيگة! هاد السفنجة كحلة بحال الفحم. باك كان كيطيبها بعينيه مغمضين', -1),
+        CI.over(me, zp, ME, 'Bba kan sfenji a jedda. Ana ghir kan3awnek.|با كان سفناجي أ جدة. أنا غير كنعاونك', 1),
+        CI.over(zp, me, ZH, 'Had l-hanout houwa lli kebbrek a wldi. Wahed n-nhar ghadi tefhem.|هاد الحانوت هو لي كبرك أ ولدي. واحد النهار غادي تفهم', -1)
+      ];
+    },
     // Act I — the man behind the eviction, seen once before he is only a name
     sfenj() {
       const CI = G.cine, h = M.poi.hotel, b = CI.actor(h.x - 1, h.z + 9, 0, BOSS), t = CI.actor(h.x + 0.6, h.z + 9.4, 0, SUIT); if (!b || !t) return null; CI.faceEach(b, t);
@@ -414,7 +443,7 @@
       ];
     }
   };
-  const SCENE_OPT = { sfenj: { hour: 18.4 }, aube: { hour: 6.6 }, chantier: { hour: 20.5 } };
+  const SCENE_OPT = { open: { hour: 7.1 }, sfenj: { hour: 18.4 }, aube: { hour: 6.6 }, chantier: { hour: 20.5 } };
   MS.scene = function (id) { const f = SCENES[id]; if (!f || !G.cine) return false; const sh = f(); return G.cine.play(sh, () => { game.flags['sc_' + id] = 1; game.save(); }, SCENE_OPT[id]); };
   MS.start = id => { if (S) finish(null, true); const j = JOBS.find(q => q.id === id); if (j) begin(j); };
   MS.state = () => S;

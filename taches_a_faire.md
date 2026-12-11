@@ -66,7 +66,7 @@ berbère rouge et crème (à modéliser : 300 triangles suffisent) pour ceux de 
 
 ### 1.3 Animations des personnages
 
-Clips déjà convertis : `walk`, `cool`, `jog`, `run`, `idle`, `fwalk`, `fjog`, `fidle`, et pour les cinématiques `idle_talk`, `idle_listen`,
+Clips déjà convertis : `walk`, `cool`, `jog`, `run`, `idle`, `idle_look`, `idle_wait`, `idle_phone`, `fwalk`, `fjog`, `fidle`, `fidle_look`, `fidle_wait`, et pour les cinématiques `idle_talk`, `idle_listen`,
 `fidle_talk`, `fidle_listen` (le personnage qui parle fait des gestes, celui qui écoute hoche la tête ; champ `p.act` posé par `js/cine.js`).
 Le dépôt Rocketbox contient plus de 300 animations (`Assets/Animations/all_animations_max_motextr_{static,xy,xyz}/`). À convertir en ajoutant
 une ligne à `CLIPS` dans `clips_bake.py`, puis brancher dans `js/people.js` :
@@ -77,8 +77,8 @@ une ligne à `CLIPS` dans `clips_bake.py`, puis brancher dans `js/people.js` :
 | Écouter en refusant, nerveux, triste | `m_gestic_listen_deny_*`, `m_gestic_listen_nervous_*`, `m_gestic_listen_sad_*` | Mi Zahra qui refuse l'enveloppe, Hamza nerveux |
 | Rire, hausser les épaules | `m_gestic_laugh_low_*`, `m_gestic_shrug_*` | Scène de Hamza au stand |
 | S'asseoir, assis, se lever | `m_sit_down_chair_*`, `m_sit_chair_idle_neutral_*`, `m_sit_stand_up_chair` | Terrasses de café, cochers de calèche |
-| Téléphoner, écrire un message | `m_cell_phone_talk_*`, `m_cell_phone_textmessage_*` | Foule à l'arrêt, scène de Hamza au téléphone |
-| Attendre, regarder autour, bâiller, se gratter la tête | `m_idle_waiting_*`, `m_idle_look_around_*`, `m_idle_yawn_*`, `m_idle_scratch_head_*` | Variété de la foule à l'arrêt (un seul clip `idle` aujourd'hui) |
+| Écrire un message | `m_cell_phone_textmessage_*` | Foule à l'arrêt (le clip « téléphoner » est déjà là, mais sans téléphone dans la main : modéliser un téléphone attaché à l'os de la main) |
+| Bâiller, se gratter la tête, s'étirer | `m_idle_yawn_*`, `m_idle_scratch_head_*`, `m_idle_stretch_arms_*` | Variété de la foule à l'arrêt (déjà quatre variantes : `idle`, `idle_look`, `idle_wait`, `idle_phone`) |
 | S'accroupir | `m_crouch_in`, `m_crouch_idle`, `m_crouch_out` | Infiltration (missions `riad` et `serveur`) |
 | Applaudir, acclamer, danser | `m_claphands_*`, `m_cheer_*`, `m_dancing_*` | Cercle autour des musiciens sur Jemaa el-Fna |
 | Boire, lire le journal, prendre une photo | `m_drink_drinking_*`, `m_newspaper_hand_idle_*`, `m_take_picture_*` | Clients des cafés, touristes |
@@ -184,21 +184,23 @@ Le système est en place (`js/cine.js`) : une scène est une liste de plans `{ c
 `CI.over` (plan par-dessus l'épaule), `CI.two` (plan à deux), `CI.talk` (dialogue complet) et `CI.actor` (figurant de scène).
 Les scènes entre les missions sont dans `SCENES` (`js/missions.js`) et se testent avec `G.missions.scene('nuit')` dans la console.
 
-Scènes existantes : après `sfenj` (Kaddour et Tazi), après `salma` (Hamza au stand), après `nuit` (Kaddour dans le derb, premier indice
-sur le père), après `chantier` (Salma et Sfeygua), épilogue après `aube`.
+Scènes existantes : ouverture d'une nouvelle partie (`open`), après `sfenj` (Kaddour et Tazi), après `salma` (Hamza au stand), après `nuit`
+(Kaddour dans le derb, premier indice sur le père), confession de Hamza pendant la mission `hamza`, derniers mots de Hamza pendant `chantier`
+(fonction `staged` dans `js/missions.js`), après `chantier` (Salma et Sfeygua), épilogue après `aube`.
 
 À ajouter :
 
 | Moment | Scène | But |
 |---|---|---|
-| Avant la première mission | Lever du jour sur le derb, Sfeygua rate un sfenj, Mi Zahra le reprend | Présenter le héros et le ton |
 | Après `colis` | Hamza au téléphone, de dos, raccroche quand Sfeygua arrive | Doute sans rien révéler |
 | Après `riad` | Sfeygua pose la photo devant Mi Zahra, elle la retourne sans rien dire | Elle savait pour Hamza |
 | Après `pompier` | Retour en arrière : l'incendie du souk aux tapis, quinze ans plus tôt (image désaturée, grain) | Montrer le père |
-| Pendant `hamza` | La confession de Hamza en plans serrés au lieu de sous-titres pendant le jeu | Scène clé de l'acte II |
-| Pendant `chantier` | Mort de Hamza : ralenti, le son se coupe | Sommet émotionnel |
+| Pendant `chantier` | La scène existe en plans plongeants ; ajouter le ralenti, couper le son, montrer Sfeygua à genoux (animation à créer) | Sommet émotionnel |
 | Après `traversee` | La une du journal sort de la presse | Récompense |
 | Épilogue jouable | Servir trois clients au nouveau stand, puis générique | Fin apaisée |
+
+Défauts connus des scènes actuelles : les personnages sont sombres dans les scènes de nuit (pas de lumière d'appoint), les passants peuvent
+traverser le champ, et un objet du décor peut cacher un plan à hauteur d'homme (les caméras ne testent que les murs, pas les kiosques ni les props).
 
 Améliorations du système lui-même : fondu au noir entre les lieux, profondeur de champ dans les gros plans, gestes de parole (voir 1.3),
 les acteurs qui marchent d'un point à un autre pendant un plan, une touche pour mettre en pause une cinématique.

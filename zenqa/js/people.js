@@ -215,11 +215,13 @@
   }
   // which motion-capture clips a pedestrian uses, and how they blend with speed
   const FAM = { m: ['idle', 'walk', 'jog', 'run'], f: ['fidle', 'fwalk', 'fjog', 'run'], hero: ['idle', 'cool', 'jog', 'run'] }, LO = { a: null, b: null, w: 0, len: 1.9 };
+  const IDLE_M = ['idle', 'idle_look', 'idle_wait', 'idle_phone'], IDLE_F = ['fidle', 'fidle_look', 'fidle_wait', 'fidle'];
   function loco(p, sp) {
     const F = p.look.fem ? FAM.f : (p.kind === 'player' || p.thug) ? FAM.hero : FAM.m, C = G.pedModels && G.pedModels.clips;
     let a = 1, b = 0, w = 0;
     if (sp < 1.9) a = 1; else if (sp < 2.7) { a = 1; b = 2; w = (sp - 1.9) / 0.8; } else if (sp < 4.3) a = 2; else if (sp < 5.2) { a = 2; b = 3; w = (sp - 4.3) / 0.9; } else a = 3;
     LO.a = F[a]; LO.b = b ? F[b] : null; LO.w = w; LO.idle = F[0];
+    if (F !== FAM.hero && C) { const v = (F === FAM.f ? IDLE_F : IDLE_M)[p.slot % 4]; if (C[v]) LO.idle = v; }   // standing people do not all stand the same way
     const ca = C && C[F[a]], cb = b && C && C[F[b]]; LO.len = ca ? (cb ? ca.len + (cb.len - ca.len) * w : ca.len) : 1.45 + 0.2 * sp;
     return LO;
   }

@@ -181,15 +181,18 @@ il n'y a pas d'aéroport sur la carte, Kaddour fuit depuis l'Hivernage.
 ### Mise en scène
 
 Chaque mission commence par une courte scène : bandes noires, caméra par-dessus l'épaule, sous-titres, le personnage qui parle fait des gestes.
-Cinq scènes supplémentaires se jouent une seule fois, quelques secondes après la mission qui les débloque :
+D'autres scènes se jouent à des moments précis de l'histoire :
 
-| Après la mission | Scène |
+| Moment | Scène |
 |---|---|
-| 1 — Sfenj skhoun | Haj Kaddour et le commissaire Tazi devant le riad de l'Hivernage : « trente jours » |
-| 2 — L-motor d Salma | Hamza au stand avec Mi Zahra et Sfeygua, avant que tout se gâte |
-| 4 — Lila f Jam3 l-Fna | Kaddour vient lui-même dans le derb ; premier indice qu'il a connu le père |
-| 13 — L-chantier | Salma et Sfeygua, après Hamza |
-| 15 — Sfenj f l-fjer | Épilogue à l'aube dans le derb |
+| Nouvelle partie | Ouverture : l'aube sur la médina, Mi Zahra et Sfeygua au stand |
+| Pendant la mission 9 — Hamza | La confession de Hamza, quand on le rattrape |
+| Pendant la mission 13 — L-chantier | Les derniers mots de Hamza |
+| Après 1 — Sfenj skhoun | Haj Kaddour et le commissaire Tazi devant le riad de l'Hivernage : « trente jours » |
+| Après 2 — L-motor d Salma | Hamza au stand avec Mi Zahra et Sfeygua, avant que tout se gâte |
+| Après 4 — Lila f Jam3 l-Fna | Kaddour vient lui-même dans le derb ; premier indice qu'il a connu le père |
+| Après 13 — L-chantier | Salma et Sfeygua, après Hamza |
+| Après 15 — Sfenj f l-fjer | Épilogue à l'aube dans le derb |
 
 Pendant une scène : `Entrée` ou `Espace` passe au plan suivant, `Échap` saute la scène (boutons `Next` et `Skip` au tactile).
 Dans la console du navigateur, `G.missions.scene('nuit')` rejoue une scène.
@@ -279,7 +282,7 @@ qui partagent un objet global `window.G`. **L'ordre des balises `<script>` compt
 |---|---|---|
 | Moteur 3D | three.js r128 | MIT |
 | Avatars des piétons et du héros | Microsoft Rocketbox Avatar Library | MIT |
-| Animations de marche, course, repos, parole, écoute | Microsoft Rocketbox (capture de mouvement) | MIT |
+| Animations de marche, course, repos (quatre variantes), parole, écoute | Microsoft Rocketbox (capture de mouvement) | MIT |
 | Cheval, dromadaire, âne | Microsoft Rocketbox (dossier `Assets/Animals`) | MIT |
 | Avatars en costume de Haj Kaddour et du commissaire Tazi | Microsoft Rocketbox (`Business_Male_04`, `Business_Male_03`) | MIT |
 | Voix des passants | sept locuteurs marocains du jeu de données audio DODa (AtlasIA) | MIT / CC BY 4.0 |
