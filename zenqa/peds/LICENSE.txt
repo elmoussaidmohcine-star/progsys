@@ -1,5 +1,5 @@
 Pedestrian avatars: Microsoft Rocketbox Avatar Library (https://github.com/microsoft/Microsoft-Rocketbox), MIT licence.
-Meshes were decimated, re-skinned to a 10-bone rig and their textures packed into atlases for this game.
+Meshes were decimated, re-skinned to a reduced rig (12 bones in game) and their textures packed into atlases for this game.
 
 MIT License
 
