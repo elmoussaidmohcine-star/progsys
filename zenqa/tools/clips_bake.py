@@ -12,7 +12,8 @@ a = load(R + 'Avatars/Adults/Male_Adult_04/Export/Male_Adult_04.fbx')
 REST = {n: (a.matrix_world @ a.data.bones['Bip01 ' + n].matrix_local).to_quaternion() for n in BONES}
 HIP = (a.matrix_world @ a.data.bones['Bip01 Pelvis'].head_local).z
 CLIPS = [('walk', 'xy/m_walk_neutral', 1), ('cool', 'xy/m_walk_cool_01', 1), ('jog', 'xy/m_run_neutral', 1), ('run', 'xy/m_run_fast_01', 1), ('idle', 'static/m_idle_neutral_01', 2),
-         ('fwalk', 'xy/f_walk_neutral', 1), ('fjog', 'xy/f_run_neutral', 1), ('fidle', 'static/f_idle_neutral_01', 2)]
+         ('fwalk', 'xy/f_walk_neutral', 1), ('fjog', 'xy/f_run_neutral', 1), ('fidle', 'static/f_idle_neutral_01', 2),
+         ('idle_talk', 'static/m_gestic_talk_neutral_01', 2), ('idle_listen', 'static/m_gestic_listen_neutral_01', 2), ('fidle_talk', 'static/f_gestic_talk_neutral_01', 2), ('fidle_listen', 'static/f_gestic_listen_neutral_01', 2)]
 out = {}
 for name, f, step in CLIPS:
     b = load(R + 'Animations/all_animations_max_motextr_' + f + '.max.fbx'); sc = bpy.context.scene

@@ -254,8 +254,9 @@
         // motion capture drives the body; hands-up / aiming / punching keep their own arm poses
         e.set(0, p.th, 0, 'YXZ'); q.setFromEuler(e); v.set(p.x, p.y, p.z); root.compose(v, q, s);
         const lo = loco(p, sp), C = PM.clips, fr = p.phase / 6.283, own = p.handsUp || p.aim || p.punchT > 0;
-        const iw = 1 - clamp((sp - 0.12) / 0.5, 0, 1), ic = C[lo.idle];
-        if (iw >= 1) PM.clip(k, mi, root, lo.idle, (G.now + k * 1.7) / ic.dur, null, 0, 0, !own);
+        const act = p.act && C[(L.fem ? 'fidle_' : 'idle_') + p.act] ? (L.fem ? 'fidle_' : 'idle_') + p.act : null;   // talking / listening in cutscenes
+        const iw = 1 - clamp((sp - 0.12) / 0.5, 0, 1), ic = C[act || lo.idle];
+        if (iw >= 1) PM.clip(k, mi, root, act || lo.idle, (G.now + k * 1.7) / ic.dur, null, 0, 0, !own);
         else if (iw > 0) PM.clip(k, mi, root, lo.a, fr + C[lo.a].off, lo.idle, (G.now + k * 1.7) / ic.dur, iw, !own);
         else PM.clip(k, mi, root, lo.a, fr + C[lo.a].off, lo.b, lo.b ? fr + C[lo.b].off : 0, lo.w, !own);
         if (own) PM.arms(k, mi, root, aa, ab, ea, eb, az);

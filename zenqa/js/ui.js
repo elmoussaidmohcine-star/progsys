@@ -160,7 +160,7 @@
   }
   ui.keys = function () {
     if (game.state === 'title') { I.hits = {}; return; }
-    if (I.anyHit('Escape', 'KeyP')) { if (game.state === 'play') ui.pause(true); else ui.pause(false); }
+    if (I.anyHit('Escape', 'KeyP')) { if (game.state === 'cine') G.cine.skip(); else if (game.state === 'play') ui.pause(true); else ui.pause(false); }
     if (I.hit('KeyM')) { if (game.state === 'map') ui.map(false); else ui.map(true); }
     if (I.hit('KeyR') && G.audio && game.state === 'play') G.audio.nextStation();
     // drop stale edge presses so they do not fire later

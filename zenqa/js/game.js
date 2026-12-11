@@ -432,12 +432,13 @@
     return true;
   }
   let last = 0, acc = 0, fpsT = 0, fpsN = 0;
+  game.camSnap = () => { cam.yaw = pl.th; updateCamera(0, true); };
   function step(dt) {
     readAxes();
     game.hour += dt / 60 * game.timeScale; if (game.hour >= 24) { game.hour -= 24; game.day++; }
     if (pl.inv > 0) pl.inv -= dt;
     if (game.state === 'play') { if (G.extras) G.extras.pre(dt); if (pl.veh) playerDrive(dt); else playerFoot(dt); services(dt); if (G.extras) G.extras.update(dt); }
-    else if (game.state === 'cut') { if (pl.veh) { pl.veh.in.thr = 0; pl.veh.in.hb = true; } else if (pl.down > 0) playerFoot(dt); }
+    else if (game.state === 'cut' || game.state === 'cine') { if (pl.veh) { pl.veh.in.thr = 0; pl.veh.in.hb = true; } else if (pl.down > 0) playerFoot(dt); }
     TR.update(dt); POL.update(dt);
     for (let k = 0; k < V.list.length; k++) V.step(V.list[k], dt);
     V.collide();
@@ -470,8 +471,9 @@
     if (!paused) { G.fx.update(dt); for (const mk of MK.list) { mk.mesh.material.uniforms.t.value = now; mk.mesh.rotation.y = now * 0.5; } }
     if (V.boom) { V.boom.t -= dt; G.fx.light(V.boom.x, V.boom.y, V.boom.z, 1, 0.7, 0.3, V.boom.t * 2, 26); if (V.boom.t <= 0) V.boom = null; }
     if (G.extras) G.extras.frame(dt);
+    if (G.cine && G.cine.on && !paused) G.cine.update(dt);
     updateCamera(paused ? 0 : dt);
-    const focus = pl.veh || pl;
+    const focus = game.focus || pl.veh || pl;
     G.updateSky(game.hour, G.camera, focus, G.renderer);
     G.fx.flushLights();
     if (G.audio) G.audio.update(dt, paused);

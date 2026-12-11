@@ -78,6 +78,7 @@
   // choose an avatar that fits the pedestrian (kind, gender, traditional dress); null until one is loaded
   PM.pick = function (p) {
     const L = p.look, kind = p.kind === 'cop' ? 'cop' : p.kind === 'player' ? 'player' : L.fem ? 'f' : 'm';
+    if (L.av) { for (let i = 0; i < PM.defs.length; i++) if (PM.defs[i].id === L.av) return PM.defs[i].ok ? i : null; }
     let c = [], c2 = [];
     for (let i = 0; i < PM.defs.length; i++) {
       const d = PM.defs[i]; if (!d.ok || d.kind !== kind) continue;

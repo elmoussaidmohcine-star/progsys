@@ -178,6 +178,22 @@ la poursuite de Hamza se fait dans les ruelles et non sur les toits ;
 dans la mission 14 Salma n'apparaît pas en voiture ;
 il n'y a pas d'aéroport sur la carte, Kaddour fuit depuis l'Hivernage.
 
+### Mise en scène
+
+Chaque mission commence par une courte scène : bandes noires, caméra par-dessus l'épaule, sous-titres, le personnage qui parle fait des gestes.
+Cinq scènes supplémentaires se jouent une seule fois, quelques secondes après la mission qui les débloque :
+
+| Après la mission | Scène |
+|---|---|
+| 1 — Sfenj skhoun | Haj Kaddour et le commissaire Tazi devant le riad de l'Hivernage : « trente jours » |
+| 2 — L-motor d Salma | Hamza au stand avec Mi Zahra et Sfeygua, avant que tout se gâte |
+| 4 — Lila f Jam3 l-Fna | Kaddour vient lui-même dans le derb ; premier indice qu'il a connu le père |
+| 13 — L-chantier | Salma et Sfeygua, après Hamza |
+| 15 — Sfenj f l-fjer | Épilogue à l'aube dans le derb |
+
+Pendant une scène : `Entrée` ou `Espace` passe au plan suivant, `Échap` saute la scène (boutons `Next` et `Skip` au tactile).
+Dans la console du navigateur, `G.missions.scene('nuit')` rejoue une scène.
+
 En dehors de l'histoire : courses de taxi (monter dans un taxi), exploration libre, boutiques.
 
 ---
@@ -206,7 +222,7 @@ qui partagent un objet global `window.G`. **L'ordre des balises `<script>` compt
 | `js/trees.js` | palmiers, orangers, végétation |
 | `js/world.js` | bâtiments, rues, remparts |
 | `js/landmarks.js` | monuments et lieux particuliers, emplacements de stationnement |
-| `js/animals.js` | maillages du cheval et du dromadaire (généré) |
+| `js/animals.js` | maillages du cheval, du dromadaire et de l'âne (généré à partir de Rocketbox) |
 | `js/props.js` | mobilier urbain, calèches, dromadaires, objets cassables |
 | `js/sky.js` | ciel, soleil, cycle jour/nuit, ombres |
 | `js/carmodels.js` | modèles 3D des véhicules (dont le 103) |
@@ -216,7 +232,8 @@ qui partagent un objet global `window.G`. **L'ordre des balises `<script>` compt
 | `js/pedmodels.js` | affichage des avatars en foule et application des animations |
 | `js/people.js` | comportement des piétons, choix des animations |
 | `js/traffic.js` | circulation, police, niveaux de difficulté |
-| `js/post.js` | effets d'image : anticrénelage, halo des lumières, étalonnage |
+| `js/post.js` | effets d'image : anticrénelage, occlusion ambiante (High), halo des lumières, étalonnage |
+| `js/cine.js` | cinématiques : plans, acteurs, sous-titres |
 | `js/game.js` | boucle principale, joueur à pied (dont l'escalade), caméra, sauvegarde |
 | `js/audio.js` | moteurs, effets, radio, ambiance |
 | `js/ui.js` | HUD, mini-carte, grande carte, menus, tactile |
@@ -262,11 +279,13 @@ qui partagent un objet global `window.G`. **L'ordre des balises `<script>` compt
 |---|---|---|
 | Moteur 3D | three.js r128 | MIT |
 | Avatars des piétons et du héros | Microsoft Rocketbox Avatar Library | MIT |
-| Animations de marche, course, repos | Microsoft Rocketbox (capture de mouvement) | MIT |
+| Animations de marche, course, repos, parole, écoute | Microsoft Rocketbox (capture de mouvement) | MIT |
+| Cheval, dromadaire, âne | Microsoft Rocketbox (dossier `Assets/Animals`) | MIT |
+| Avatars en costume de Haj Kaddour et du commissaire Tazi | Microsoft Rocketbox (`Business_Male_04`, `Business_Male_03`) | MIT |
 | Voix des passants | sept locuteurs marocains du jeu de données audio DODa (AtlasIA) | MIT / CC BY 4.0 |
 | Ambiances de rue | enregistrements à Marrakech par Udo Noll et blackhole-factory (radio aporee) | CC BY 3.0 / domaine public |
 | Musiques de la radio | voir les crédits dans Pause → Controls | selon le morceau |
-| Bâtiments, véhicules, cheval, dromadaire, calèche, textures | créés pour ce jeu | — |
+| Bâtiments, véhicules, calèche, textures | créés pour ce jeu | — |
 
 Les avatars ont été simplifiés, ré-attachés à un squelette réduit et leurs textures regroupées en atlas.
 Le héros est un avatar Rocketbox repeint : survêtement noir à bandes blanches, t-shirt blanc, chaîne, moustache et bouc.
@@ -287,7 +306,8 @@ et une copie du dépôt `microsoft/Microsoft-Rocketbox` pour les trois premiers.
 | `avatar_bake.py` | `peds/<nom>.json`, `peds/<nom>.webp` | simplifie un avatar, fusionne ses os, assemble son atlas de textures |
 | `clips_bake.py` | `js/pedclips.js` | convertit les clips de capture de mouvement en rotations d'articulations |
 | `hero_paint.py` | textures du héros | repeint l'avatar de base en Sfeygua (à lancer avant `avatar_bake.py`) |
-| `animals_make.py` | `js/animals.js` | sculpte le cheval et le dromadaire et les exporte |
+| `animals_rocketbox.py` | `js/animals.js` | convertit le cheval, le dromadaire et l'âne Rocketbox (couleurs par sommet) |
+| `animals_make.py` | — | ancienne sculpture procédurale des animaux, remplacée, gardée pour référence |
 
 ---
 
@@ -296,7 +316,10 @@ et une copie du dépôt `microsoft/Microsoft-Rocketbox` pour les trois premiers.
 - Les sons et la musique n'ont pas pu être écoutés pendant le développement : seuls leur déclenchement et leurs fichiers ont été vérifiés.
 - Les missions ont été testées automatiquement (elles aboutissent toutes), mais pas jouées à la main du début à la fin :
   les chronos et la difficulté peuvent demander des réglages.
-- Le cheval et le dromadaire sont immobiles.
+- Le cheval, le dromadaire et l'âne sont immobiles.
+- Les cinématiques ont été vérifiées plan par plan sur des captures, pas en mouvement ; le darija des nouvelles répliques n'a pas été relu par un locuteur natif.
+- L'occlusion ambiante n'est active qu'en qualité High et son coût réel n'a pas été mesuré sur une vraie carte graphique.
+- La suite du travail est décrite dans `taches_a_faire.md` à la racine.
 - Le visage du héros vient d'un avatar existant repeint ; les pieds des personnages en robe longue ne sont pas articulés.
 - Les intérieurs n'existent pas : tout se passe dehors.
 - Les performances dépendent de l'appareil ; baisser Graphics et People dans Pause → Settings si le jeu rame.

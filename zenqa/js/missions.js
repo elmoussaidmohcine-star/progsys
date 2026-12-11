@@ -6,10 +6,10 @@
   const pl = () => G.player;
   const MINT = 0x4ee0c8, SAFF = 0xf5b82e;
   const WHO = {
-    zahra: { name: 'Mi Zahra', letter: 'Z', pos: 'zineb', look: { robe: G.hex(0x2f9a94), top: G.hex(0x2f9a94), bot: G.hex(0x257a75), hat: 3, hatCol: G.hex(0xf2ead8), fem: true } },
-    hamza: { name: 'Hamza', letter: 'H', pos: 'hamzaSpot', look: { top: G.hex(0x2f5f9a), bot: G.hex(0x2a2a30), hat: 0, hatCol: null, fem: false } },
-    salma: { name: 'Salma', letter: 'S', pos: 'hamza', look: { top: G.hex(0x3a6ea8), bot: G.hex(0x2a2a30), hat: 0, hatCol: null, fem: true } },
-    lahcen: { name: 'Ba Lahcen', letter: 'L', pos: 'pavilion', look: { robe: G.hex(0xd8c9a8), top: G.hex(0xd8c9a8), bot: G.hex(0xb0a080), hat: 1, hatCol: G.hex(0xe9e2d0), fem: false } }
+    zahra: { name: 'Mi Zahra', letter: 'Z', pos: 'zineb', look: { av: 'Female_Adult_06', robe: G.hex(0x2f9a94), top: G.hex(0x2f9a94), bot: G.hex(0x257a75), hat: 3, hatCol: G.hex(0xf2ead8), fem: true } },
+    hamza: { name: 'Hamza', letter: 'H', pos: 'hamzaSpot', look: { av: 'Male_Adult_08', top: G.hex(0x2f5f9a), bot: G.hex(0x2a2a30), hat: 0, hatCol: null, fem: false } },
+    salma: { name: 'Salma', letter: 'S', pos: 'hamza', look: { av: 'Female_Adult_09', top: G.hex(0x3a6ea8), bot: G.hex(0x2a2a30), hat: 0, hatCol: null, fem: true } },
+    lahcen: { name: 'Ba Lahcen', letter: 'L', pos: 'pavilion', look: { av: 'Male_Adult_15', robe: G.hex(0xd8c9a8), top: G.hex(0xd8c9a8), bot: G.hex(0xb0a080), hat: 1, hatCol: G.hex(0xe9e2d0), fem: false } }
   };
 
   // --- helpers
@@ -323,8 +323,9 @@
   function begin(job) {
     S = { job, step: 0, vehs: [], dyn: [], thugs: [], gang: [], npcs: [], sus: 0, time: null, mk: null, tgt: null, t: 0 }; MS.active = job.id;
     refreshContacts(); hud.banner(job.title, 'Mission ' + (JOBS.indexOf(job) + 1) + ' / ' + JOBS.length + '  ·  ' + WHO[job.who].name, '', 3.5);
-    for (const l of job.intro) say(WHO[job.who].name, l);
     job.start();
+    const c = MS.contacts[job.who], np = c && c.ped && !c.ped.gone ? c.ped : null, CI = G.cine;
+    if (!(np && CI && !pl().veh && CI.play(CI.talk(np, pl(), job.intro.map(l => ['a', WHO[job.who].name, l]))))) for (const l of job.intro) say(WHO[job.who].name, l);
   }
   function finish(reason, silent) {
     const job = S.job; clearTarget(); if (job.end) job.end();
@@ -337,16 +338,84 @@
     S = null; MS.active = null;
     if (reason === true) {
       MS.done.push(job.id); game.addCash(job.pay); hud.banner(MS.done.length >= JOBS.length ? 'STORY COMPLETE' : 'MISSION PASSED', job.title + '  ·  +' + job.pay.toLocaleString('en') + ' DH', 'good', 4.5); if (G.audio) G.audio.sting(2);
-      if (job.id === 'aube') {
-        hud.clearSay(); say('', 'S-sirinat wslou. Had l-merra, boulis dyal bse7.|السيرينات وصلو. هاد المرة، بوليس ديال بصح');
-        say('', 'F l-fjer, qeddam hanout jdid, Sfeygua kayqli s-sfenja l-oula dyalou. Khayba b7al dima.|فالفجر، قدام حانوت جديد، سفيگة كيقلي السفنجة الأولى ديالو. خايبة بحال ديما');
-        say('', 'Hett tebsil qeddam korsi khawi. Dyal Hamza.|حط طبسيل قدام كرسي خاوي. ديال حمزة');
-      }
+      if (SCENES[job.id] && !(G.cine && G.cine.off)) MS.pend = { id: job.id, t: job.id === 'aube' ? 4.5 : 6 };
+      else if (job.id === 'aube') { hud.clearSay(); for (const l of EPI) say('', l); }
       game.save();
     } else if (!silent && reason) { hud.banner('MISSION FAILED', reason, 'bad', 4); if (G.audio) G.audio.sting(0); }
     MS.cool = 3; refreshContacts();
     if (reason === true) { const nx = MS.next(); if (nx) hud.toast('Next: ' + nx.title, 'See ' + WHO[nx.who].name + ' — marked on the map'); }
   }
+  // --- scenes between the missions (played once, a few seconds after the mission that unlocks them)
+  const EPI = ['S-sirinat wslou. Had l-merra, boulis dyal bse7.|السيرينات وصلو. هاد المرة، بوليس ديال بصح',
+    'F l-fjer, qeddam hanout jdid, Sfeygua kayqli s-sfenja l-oula dyalou. Khayba b7al dima.|فالفجر، قدام حانوت جديد، سفيگة كيقلي السفنجة الأولى ديالو. خايبة بحال ديما',
+    'Hett tebsil qeddam korsi khawi. Dyal Hamza.|حط طبسيل قدام كرسي خاوي. ديال حمزة'];
+  const HERO = { av: 'Sfeygua' }, BOSS = { av: 'Business_Male_04' }, SUIT = { av: 'Business_Male_03' };
+  const cast = (who, x, z, th) => G.cine.actor(x, z, th, Object.assign({ skin: G.hex(0xc98f62), robe: null, hat: 0, hatCol: null, s: 1 }, WHO[who].look));
+  const hero = (x, z, th) => { const p = G.cine.actor(x, z, th, HERO); if (p) p.hero = true; return p; };
+  // the stall in the derb: Mi Zahra is the contact ped when she is there, otherwise a stand-in
+  function stall() { const z = derb(), c = MS.contacts.zahra, zp = c && c.ped && !c.ped.gone ? c.ped : cast('zahra', z.x, z.z - 1.6, 0); return { z, zp }; }
+  const SCENES = {
+    // Act I — the man behind the eviction, seen once before he is only a name
+    sfenj() {
+      const CI = G.cine, h = M.poi.hotel, b = CI.actor(h.x - 1, h.z + 9, 0, BOSS), t = CI.actor(h.x + 0.6, h.z + 9.4, 0, SUIT); if (!b || !t) return null; CI.faceEach(b, t);
+      return [
+        { cam: [h.x + 14, 7, h.z + 30], to: [h.x + 8, 3.2, h.z + 20], look: [h.x, 2.2, h.z + 6], fov: 40, t: 4.2, who: '', line: 'Hivernage — riad d Haj Kaddour|الحي الشتوي — رياض الحاج قدور' },
+        CI.over(b, t, BR, 'Tlatin youm a Tazi. Men be3d, had l-hyout l-qdam ghadi ywelliw piscine.|تلاتين يوم أ التازي. من بعد، هاد الحيوط القدام غادي يوليو پيسين', 1),
+        CI.over(t, b, TZ, 'W ila ma bghawch ykherjou a l-Haj?|وإلا ما بغاوش يخرجو أ الحاج؟', -1),
+        CI.over(b, t, BR, 'Koull wahed 3endou t-taman dyalou. W lli ma 3endouch… 3endou l-khouf.|كل واحد عندو الثمن ديالو. ولي ما عندوش… عندو الخوف', 1),
+        CI.two(b, t, TZ, 'W dak l-3goza d s-sfenj?|وداك العگوزة د السفنج؟', -1),
+        CI.over(b, t, BR, 'Khelli liya hadik. 3endi m3aha hsab qdim.|خلي ليا هاديك. عندي معاها حساب قديم', 1)
+      ];
+    },
+    // Act I — Hamza, before anything goes wrong
+    salma() {
+      const CI = G.cine, { z, zp } = stall(), me = hero(z.x - 1.4, z.z + 1.5, 0), hm = cast('hamza', z.x + 1.5, z.z + 1.7, 0); if (!me || !hm) return null;
+      CI.faceEach(hm, zp); me.th = Math.atan2(hm.x - me.x, hm.z - me.z);
+      return [
+        CI.two(me, hm, 'Hamza', 'Mi Zahra! Wahed s-sfenja l wldek Hamza. Men dak lli kaytiyyeb Sfeygua — l-khayba.|مي زهرة! واحد السفنجة لولدك حمزة. من داك لي كيطيب سفيگة — الخايبة', 1, { to: null }),
+        CI.over(zp, hm, ZH, 'Nta w houwa kbertou f had l-3etba. Kount kan3tikoum sfenja wehda, tqesmouha.|نتا وهو كبرتو فهاد العتبة. كنت كنعطيكم سفنجة وحدة، تقسموها', 1),
+        CI.over(hm, me, 'Hamza', 'W houwa dima kayakoul n-noss l-kbir!|وهو ديما كياكل النص الكبير', -1, { run() { CI.faceEach(hm, me); } }),
+        CI.over(me, hm, ME, 'Hit nta dima katdiyye3 dyalek.|حيت نتا ديما كتضيع ديالك', 1),
+        CI.over(hm, me, 'Hamza', 'Sme3 a khoya… 3endi wahed l-khedma. Flous mzyanin. Douz 3endi l Jam3 l-Fna.|سمع أ خويا… عندي واحد الخدمة. فلوس مزيانين. دوز عندي لجامع الفنا', -1)
+      ];
+    },
+    // Act I — Kaddour comes to the derb himself; first hint that he knew the father
+    nuit() {
+      const CI = G.cine, { z, zp } = stall(), me = hero(z.x - 1.6, z.z + 0.6, 0), b = CI.actor(z.x + 0.4, z.z + 2.6, 0, BOSS), g = CI.actor(z.x + 2.2, z.z + 4.4, 0, SUIT); if (!me || !b) return null;
+      CI.faceEach(b, zp); me.th = Math.atan2(b.x - me.x, b.z - me.z); if (g) g.th = Math.atan2(zp.x - g.x, zp.z - g.z);
+      return [
+        { cam: [z.x + 7, 2.6, z.z + 11], to: [z.x + 4.5, 1.9, z.z + 7.5], look: [z.x, 1.3, z.z + 1], fov: 40, t: 3.6 },
+        CI.over(b, zp, BR, 'Lalla Zahra. Jit b rasi. Hak — hada kter men taman had l-hanout 3chra d l-merrat.|لالة زهرة. جيت براسي. هاك — هادا كتر من ثمن هاد الحانوت عشرة د المرات', -1),
+        CI.over(zp, b, ZH, 'Had l-hanout ma kaytba3ch a l-Haj. Fih l-3reg dyal wldi.|هاد الحانوت ما كيتباعش أ الحاج. فيه العرق ديال ولدي', 1),
+        CI.over(b, me, BR, 'W nta… wld s-sfenji. 3endek 3inih. W rasou l-qase7.|ونتا… ولد السفنجي. عندك عينيه. وراسو القاسح', -1, { run() { CI.faceEach(b, me); } }),
+        CI.over(me, b, ME, 'Kat3ref bba?|كتعرف با؟', 1),
+        CI.over(b, me, BR, 'Mrrakch sghira a wldi. Tlatin youm.|مراكش صغيرة أ ولدي. تلاتين يوم', -1)
+      ];
+    },
+    // Act III — after Hamza
+    chantier() {
+      const CI = G.cine, g = M.poi.hamza, sa = cast('salma', g.x + 0.9, g.z + 2.2, 0), me = hero(g.x - 0.6, g.z + 3.4, 0); if (!sa || !me) return null; CI.faceEach(sa, me);
+      return [
+        CI.two(me, sa, '', '', 1, { t: 3 }),
+        CI.over(sa, me, 'Salma', 'Ma kanch b yeddek a Sfeygua.|ما كانش بيدك أ سفيگة', -1),
+        CI.over(me, sa, ME, 'Kan khouya. Ba3ni… w men be3d mat f blasti.|كان خويا. باعني… ومن بعد مات فبلاصتي', 1),
+        CI.over(sa, me, 'Salma', 'L-USB w d-dftar 3endna. Ila wqefna daba, mat 3la walou.|اليو إس بي والدفتر عندنا. إلا وقفنا دابا، مات على والو', -1),
+        CI.over(me, sa, ME, 'Ma ghadich nwqef.|ما غاديش نوقف', 1)
+      ];
+    },
+    // Epilogue — dawn in the derb
+    aube() {
+      const CI = G.cine, { z, zp } = stall(), me = hero(z.x + 1.3, z.z - 1.2, 0.2); if (!me) return null; zp.th = 0.3;
+      return [
+        { cam: [z.x + 16, 9, z.z + 24], to: [z.x + 12, 6, z.z + 18], look: [z.x, 2, z.z], fov: 42, who: '', line: EPI[0] },
+        { cam: [z.x - 4.5, 1.7, z.z + 6.5], to: [z.x - 2.5, 1.6, z.z + 4.5], look: [z.x + 0.8, 1.35, z.z - 1.2], fov: 38, who: '', line: EPI[1] },
+        { cam: [z.x + 3.2, 1.25, z.z + 3.4], to: [z.x + 2.6, 1.2, z.z + 2.6], look: [z.x + 0.6, 1.0, z.z - 0.6], fov: 34, who: '', line: EPI[2] },
+        { cam: [z.x, 2.2, z.z + 9], to: [z.x, 14, z.z + 22], look: [z.x, 2.5, z.z - 2], fov: 45, t: 6, who: '', line: 'SFEYGUA — Les nuits de Marrakech' }
+      ];
+    }
+  };
+  const SCENE_OPT = { sfenj: { hour: 18.4 }, aube: { hour: 6.6 }, chantier: { hour: 20.5 } };
+  MS.scene = function (id) { const f = SCENES[id]; if (!f || !G.cine) return false; const sh = f(); return G.cine.play(sh, () => { game.flags['sc_' + id] = 1; game.save(); }, SCENE_OPT[id]); };
   MS.start = id => { if (S) finish(null, true); const j = JOBS.find(q => q.id === id); if (j) begin(j); };
   MS.state = () => S;
   MS.fail = function (reason, silent) { if (S) finish(reason || 'Job abandoned', silent || !reason); if (MS.fare) endFare(false); };
@@ -371,6 +440,7 @@
     if (game.state !== 'play') return;
     if (MS.cool > 0) MS.cool -= dt;
     if (!S) {
+      if (MS.pend && !MS.fare) { MS.pend.t -= dt; if (MS.pend.t <= 0 && POL.heat === 0 && game.state === 'play') { const id = MS.pend.id; MS.pend = null; if (!game.flags['sc_' + id]) { MS.scene(id); return; } } }
       fares(dt);
       if (!pl().veh && !(MS.cool > 0) && !MS.fare) for (const who in WHO) {
         const c = MS.contacts[who]; if (!c || !c.mk) continue;
