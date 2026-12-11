@@ -78,7 +78,7 @@
     // lights
     S.hemi = new THREE.HemisphereLight(0xffffff, 0xd8b287, 0.6); scene.add(S.hemi);
     S.sunL = new THREE.DirectionalLight(0xffffff, 0.8); scene.add(S.sunL); scene.add(S.sunL.target);
-    const sh = S.sunL.shadow; sh.mapSize.set(2048, 2048); sh.camera.near = 10; sh.camera.far = 700; sh.bias = -0.0005; sh.normalBias = 0.05;
+    const sh = S.sunL.shadow; sh.mapSize.set(2048, 2048); sh.camera.near = 10; sh.camera.far = 700; sh.bias = -0.0004; sh.normalBias = 0.24;
     const c = sh.camera; c.left = -115; c.right = 115; c.top = 115; c.bottom = -115; c.updateProjectionMatrix();
     scene.fog = new THREE.Fog(0xd9d2c4, 120, 950);
   };

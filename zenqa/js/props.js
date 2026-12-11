@@ -108,6 +108,13 @@
         for (const a of [-0.22, 0.22]) for (const b of [2.05, 3.3]) g.box(a - 0.08, 0, b - 0.08, a + 0.08, 1.0, b + 0.08, mul(br, 0.85));
       }
     }, { r2: [0, 2.9, 0.8] });
+    mk('donkey', 0.8, 1e9, 1, g => {
+      if (!animal(g, 'donkey', 0, 0, 1)) { g.box(-0.25, 0.7, -0.8, 0.25, 1.15, 0.7, hex(0x8a857c), { bottom: true }); for (const a of [-0.18, 0.18]) for (const b of [-0.6, 0.5]) g.box(a - 0.06, 0, b - 0.06, a + 0.06, 0.7, b + 0.06, hex(0x6f6a62)); }
+      // pack saddle with two woven panniers
+      const straw = hex(0xc9a85a), cloth = hex(0x9a3a2a);
+      g.box(-0.3, 1.08, -0.45, 0.3, 1.16, 0.25, cloth, { bottom: true });
+      for (const a of [-1, 1]) { g.box(a * 0.28 - 0.17, 0.62, -0.42, a * 0.28 + 0.17, 1.1, 0.22, straw, { bottom: true }); g.box(a * 0.28 - 0.13, 1.1, -0.36, a * 0.28 + 0.13, 1.2, 0.16, hex(a > 0 ? 0xd9782a : 0x6a8a3a)); }
+    });
     mk('camel', 1.0, 1e9, 1, g => {
       if (animal(g, 'camel', 0, 0, 1)) return;
       const c = hex(0xc9a36a), d = mul(c, 0.85);

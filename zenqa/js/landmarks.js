@@ -117,6 +117,7 @@
       for (let k = 0; k < 9; k++) { const px = x0 + 10 + hash(k, 1, 600) * 100, pz = z0 + 74 + hash(k, 2, 601) * 20; addProp('parasol', px, pz, hash(k, 3, 602) * 6); }
       for (let k = 0; k < 6; k++) { addProp('lamp', x0 + 10 + k * 20, z0 + 8, 0); addProp('lamp', x0 + 10 + k * 20, z0 + 113, Math.PI); }
       for (let k = 0; k < 5; k++) addProp('crate', x0 + 14 + hash(k, 4, 603) * 90, z0 + 16 + hash(k, 5, 604) * 6, hash(k, 6, 605) * 6);
+      addProp('donkey', x0 + 22, z0 + 21, 1.9); addProp('donkey', x0 + 71, z0 + 19, -1.2); addProp('donkey', x0 + 96, z0 + 23, 0.4);
       sign(['CAFÉ DES CONTEURS', 'terrasse panoramique'], 15, 2.6, '#7a1f1f', '#f3e3c0', x0 + 60, 9.2, z0 - 0.3, 0, { border: '#d9a02a' });
       sign(['HÔTEL ALI BABOUCHE'], 14, 1.8, '#1f3f7a', '#f3e3c0', x0 + 120.3, 8.4, z0 + 50, -Math.PI / 2);
       M.poi.juice = { x: x0 + 18 + 4 * 11.5, z: z0 + 96 };
@@ -404,5 +405,6 @@
       G.parkSpots.push({ x: cx(16) + 7, z: cz(56) + 2, th: 0, types: ['taxi'] }, { x: cx(40) + 6, z: cz(58) - 2, th: 0, types: ['hatch'] }, { x: cx(47) + 2, z: cz(26) + 4, th: 0, types: ['moped'], keep: true });
     }
     M.poi.zineb = { x: cx(47) - 2.6, z: cz(26) - 4 };
+    addProp('donkey', M.poi.zineb.x - 9.5, M.poi.zineb.z + 2.5, 0.9);
   };
 })(window.G);

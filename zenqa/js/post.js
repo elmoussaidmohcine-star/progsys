@@ -31,10 +31,10 @@
         ' vec3 dx = abs(px1.z - p.z) < abs(p.z - px0.z) ? px1 - p : p - px0; vec3 dy = abs(py1.z - p.z) < abs(p.z - py0.z) ? py1 - p : p - py0; vec3 n = normalize(cross(dx, dy));' +
         ' float R = 0.75 + min(-p.z * 0.02, 1.2); float sr = R * fy * 0.5 / -p.z; float a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2832; float occ = 0.0;' +
         ' for (int k = 0; k < 10; k++) { float f = (float(k) + 0.5) / 10.0; float an = a + float(k) * 2.39996; vec2 o = vec2(cos(an), sin(an)) * sr * sqrt(f); o.x /= asp; vec3 v = vpos(vUv + o) - p; float dd = dot(v, v);' +
-        '  occ += max(dot(n, v) / (sqrt(dd) + 0.0001) - 0.12, 0.0) * (1.0 - smoothstep(R * R, R * R * 4.0, dd)); }' +
-        ' float o = clamp(1.0 - occ / 10.0 * 1.9, 0.0, 1.0); o = mix(1.0, o, exp(p.z / 140.0)); gl_FragColor = vec4(o, -p.z / 1000.0, 0.0, 1.0); }',
+        '  occ += max(dot(n, v) / (sqrt(dd) + 0.0001) - 0.22, 0.0) * (1.0 - smoothstep(R * R, R * R * 4.0, dd)); }' +
+        ' float o = clamp(1.0 - occ / 10.0 * 2.3, 0.0, 1.0); o = mix(1.0, o, exp(p.z / 140.0)); gl_FragColor = vec4(o, -p.z / 1000.0, 0.0, 1.0); }',
         { tD: { value: null }, pInv: { value: new THREE.Matrix4() }, px: { value: new THREE.Vector2() }, fy: { value: 1 }, asp: { value: 1 } });
-      mAOB = mk('uniform sampler2D t; uniform vec2 d; varying vec2 vUv; void main(){ vec2 c = texture2D(t, vUv).rg; float s = c.r, w = 1.0; for (int k = -3; k <= 3; k++) { if (k == 0) continue; vec2 q = texture2D(t, vUv + d * float(k)).rg; float g = max(0.0, 1.0 - abs(q.g - c.g) / (c.g * 0.04 + 0.0004)) * (1.0 - abs(float(k)) * 0.2); s += q.r * g; w += g; } gl_FragColor = vec4(s / w, c.g, 0.0, 1.0); }',
+      mAOB = mk('uniform sampler2D t; uniform vec2 d; varying vec2 vUv; void main(){ vec2 c = texture2D(t, vUv).rg; float s = c.r, w = 1.0; for (int k = -3; k <= 3; k++) { if (k == 0) continue; vec2 q = texture2D(t, vUv + d * float(k)).rg; float g = max(0.0, 1.0 - abs(q.g - c.g) / (c.g * 0.12 + 0.0006)) * (1.0 - abs(float(k)) * 0.2); s += q.r * g; w += g; } gl_FragColor = vec4(s / w, c.g, 0.0, 1.0); }',
         { t: { value: null }, d: { value: new THREE.Vector2() } });
       PO.ok = true;
     } catch (e) { PO.ok = false; }
